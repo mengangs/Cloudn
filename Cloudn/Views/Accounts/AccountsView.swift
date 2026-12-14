@@ -1,6 +1,7 @@
 // Cloudn · SPDX-License-Identifier: AGPL-3.0-or-later
 import CloudnKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct AccountsView: View {
     @Environment(AppModel.self) private var app
@@ -127,10 +128,12 @@ struct AccountsView: View {
             .sheet(item: $layoutGroup) { PlatformLayoutView(group: $0) }
             .sheet(isPresented: $exporting) { AuthExportView() }
             .sheet(item: $importData) { AuthImportView(data: $0.data) }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.data, .json]) { result in
-                guard case .success(let url) = result else { return }
-                let accessing = url.startAccessingSecurityScopedResource()
-                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            // 与解析、上传、设置页选文件走同一个 UIKit 直弹选择器：SwiftUI 的 .fileImporter 在这里
+            // 会被同一导航栈上的多个 sheet 抢 presented 状态，侧载安装下点「打开」还可能没反应。
+            // 默认 asCopy: true，交回的是临时副本（用完删除），不需要安全作用域地址
+            .documentPicker(isPresented: $importing, types: [.data, .json]) { urls in
+                guard let url = urls.first else { return }
+                defer { try? FileManager.default.removeItem(at: url) }
                 if let data = try? Data(contentsOf: url) {
                     importData = ImportData(data: data)
                 } else {

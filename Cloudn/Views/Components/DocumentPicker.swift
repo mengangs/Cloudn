@@ -5,7 +5,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// 系统文件选择器（UIDocumentPickerViewController），由 UIKit 直接弹出。
-/// - SwiftUI 的 .fileImporter 在同一条导航栈里挂了多个时只有一个生效（「我的」页已有导入备份）；
+/// - SwiftUI 的 .fileImporter 在同一条导航栈里挂了多个时只有一个生效（「我的」页的备份导入曾经就踩过这个坑）；
 /// - 把选择器包进 SwiftUI 的 sheet 里，选完点「打开」也可能没反应（选择器要自己收起，却不是被直接弹出的）。
 /// 所以这里从最上层的界面直接 present，选完 / 取消后由系统收起，再回调
 private struct DocumentPickerPresenter: UIViewControllerRepresentable {
