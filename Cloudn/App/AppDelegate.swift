@@ -27,7 +27,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             completionHandler()
             return
         }
-        AppModel.shared.background.setSystemCompletion(completionHandler)
+        AppModel.shared.background.setSystemCompletion {
+            Task { @MainActor in
+                await AppModel.shared.downloads.flushLiveActivityAfterTransfer()
+                completionHandler()
+            }
+        }
     }
 
     /// 应用在前台时不弹横幅（界面上已有提示）

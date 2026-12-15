@@ -53,6 +53,15 @@ final class DownloadStore {
     /// 切到后台时更新实时活动的说明
     func enterBackground() { activity.enterBackground(items) }
 
+    func refreshLiveActivity() { activity.enterForeground(items) }
+
+    /// 后台会话写回文件后先刷新实时活动，再把执行权交还给系统。
+    func flushLiveActivityAfterTransfer() async {
+        let latest = await engine.snapshot()
+        activity.update(with: latest, force: true)
+        await activity.flush()
+    }
+
     private func apply(_ list: [DownloadItem]) {
         // 引擎在排队调度、落盘时也会推送没有变化的列表：内容相同就不赋值，免得列表页白白重绘。
         // 第一次总要处理（上个进程留下的实时活动要据此结束）

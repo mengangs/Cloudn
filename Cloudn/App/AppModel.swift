@@ -89,10 +89,14 @@ final class AppModel {
         Task { [transfers] in await engine.setBackgroundSubmitter { [weak transfers] jobs in transfers?.submit(jobs) } }
         // 兜底：被系统在后台拉起、之后用户才打开应用时，场景的 .active 不一定会走到 scenePhaseChanged，
         // 应用一变成活跃就把引擎切回前台（重复调用无副作用）
-        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-            Task { await engine.enterForeground() }
-        }
         downloads = DownloadStore(engine: engine, resolvers: resolvers, videoService: videoService, background: background)
+        let store = downloads
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak store] _ in
+            Task { @MainActor in
+                await engine.enterForeground()
+                store?.refreshLiveActivity()
+            }
+        }
         torrents = TorrentFetchStore(cacheDirectory: engine.torrentCacheDirectory,
                                      extraTrackers: { [settings] in settings.useExtraTrackers ? TorrentDefaults.publicTrackers : [] })
         background.reconcile()

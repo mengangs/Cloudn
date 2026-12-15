@@ -10,6 +10,7 @@ final class DownloadActivity {
     private var activity: Activity<DownloadActivityAttributes>?
     private var lastUpdate = Date.distantPast
     private var lastState: DownloadActivityAttributes.ContentState?
+    private var pendingUpdate: Task<Void, Never>?
     /// 本轮开始时已完成的任务，用来统计「本轮已完成」
     private var baselineCompleted = Set<UUID>()
 
@@ -35,7 +36,13 @@ final class DownloadActivity {
         }
     }
 
-    func update(with items: [DownloadItem]) {
+    func enterForeground(_ items: [DownloadItem]) {
+        // 已回到前台，不能被上一轮（或权限切换前）的失败冷却挡住。
+        lastStartFailure = .distantPast
+        update(with: items, force: true)
+    }
+
+    func update(with items: [DownloadItem], force: Bool = false) {
         guard enabled, ActivityAuthorizationInfo().areActivitiesEnabled else {
             end(final: nil)
             return
@@ -48,7 +55,8 @@ final class DownloadActivity {
         }
         if activity == nil {
             if active.isEmpty { suppressed = false }
-            guard !active.isEmpty, !suppressed, Date().timeIntervalSince(lastStartFailure) > 30 else { return }
+            guard !active.isEmpty, !suppressed, UIApplication.shared.applicationState == .active,
+                  Date().timeIntervalSince(lastStartFailure) > 30 else { return }
             baselineCompleted = Set(items.filter { $0.status == .completed }.map(\.id))
             start(state(items, active: active))
             return
@@ -60,13 +68,11 @@ final class DownloadActivity {
         let finished = finishedCount(items)
         // 实时活动更新有频率预算：先做廉价的节流判断，跳过多余的汇总和颜色解析
         let countsChanged = active.count != lastState?.active || finished != lastState?.finished
-        guard countsChanged || Date().timeIntervalSince(lastUpdate) >= 5 else { return }
-        let next = state(items, active: active, finished: finished)
-        guard next != lastState else { return }
-        lastUpdate = Date()
-        lastState = next
-        let content = ActivityContent(state: next, staleDate: Date().addingTimeInterval(120))
-        Task { await activity?.update(content) }
+        guard force || countsChanged || Date().timeIntervalSince(lastUpdate) >= 5 else { return }
+        let inBackground = UIApplication.shared.applicationState == .background
+        let next = inBackground ? backgroundState(items, active: active) : state(items, active: active, finished: finished)
+        guard let activity, next != lastState || activity.activityState == .stale else { return }
+        publish(next, to: activity, staleSeconds: inBackground ? 60 : 120)
     }
 
     private func finishedCount(_ items: [DownloadItem]) -> Int {
@@ -128,20 +134,39 @@ final class DownloadActivity {
         return hexString(.light) + "," + hexString(.dark)
     }
 
-    /// 切到后台：之后应用多半拿不到运行时间、进度不会再刷新，先把说明写上，免得锁屏上停着一个过时的进度。
-    /// 速度清零（不再刷新的速度只会误导），并设一个过期时间：过期后锁屏 / 灵动岛把进度显示为「未更新」
+    /// 系统后台下载仍可能在 App 被挂起后继续；只展示最近一次收到的进度。
     func enterBackground(_ items: [DownloadItem]) {
         guard let activity else { return }
         let active = items.filter { $0.status.isActive }
         guard !active.isEmpty else { return }
+        publish(backgroundState(items, active: active), to: activity, staleSeconds: 60)
+    }
+
+    private func backgroundState(_ items: [DownloadItem], active: [DownloadItem]) -> DownloadActivityAttributes.ContentState {
         var next = state(items, active: active)
-        let foregroundOnly = active.contains { !$0.backgrounded && !($0.request.kind == .file) }
-        next.note = foregroundOnly ? "部分任务回到应用后继续" : "后台下载中，打开应用查看进度"
+        let foregroundOnly = active.contains { !$0.backgrounded && $0.request.kind != .file }
+        next.note = foregroundOnly ? "部分任务回到应用后继续" : "后台下载中"
         next.speed = 0
+        return next
+    }
+
+    private func publish(_ next: DownloadActivityAttributes.ContentState,
+                         to activity: Activity<DownloadActivityAttributes>, staleSeconds: TimeInterval) {
         lastState = next
         lastUpdate = Date()
-        Task { await activity.update(ActivityContent(state: next, staleDate: Date().addingTimeInterval(60))) }
+        let content = ActivityContent(state: next, staleDate: Date().addingTimeInterval(staleSeconds))
+        serialize { await activity.update(content) }
     }
+
+    private func serialize(_ action: @escaping @MainActor () async -> Void) {
+        let previous = pendingUpdate
+        pendingUpdate = Task {
+            await previous?.value
+            await action()
+        }
+    }
+
+    func flush() async { await pendingUpdate?.value }
 
     private func start(_ state: DownloadActivityAttributes.ContentState) {
         do {
@@ -150,9 +175,9 @@ final class DownloadActivity {
             lastState = state
             lastUpdate = Date()
         } catch {
-            // 只能在前台创建；失败（如在后台）就隔一会儿再试
             activity = nil
             lastStartFailure = Date()
+            Log.error("无法启动下载实时活动：\(error.localizedDescription)")
         }
     }
 
@@ -161,6 +186,6 @@ final class DownloadActivity {
         activity = nil
         lastState = nil
         let content = final.map { ActivityContent(state: $0, staleDate: nil) }
-        Task { await current.end(content, dismissalPolicy: .after(Date().addingTimeInterval(8))) }
+        serialize { await current.end(content, dismissalPolicy: .after(Date().addingTimeInterval(8))) }
     }
 }
