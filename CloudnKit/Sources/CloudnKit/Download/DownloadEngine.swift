@@ -731,25 +731,12 @@ public actor DownloadEngine {
         return jobs
     }
 
-    /// 回到前台：交给后台会话的任务收回前台（已写回的分片保留），多连接、限速重新生效。
-    /// 返回收回的任务，调用方据此撤掉它们在后台会话里的任务
-    @discardableResult
-    public func enterForeground() -> [UUID] {
-        guard backgroundMode else { return [] }
+    /// 恢复前台调度，但让已交给系统的任务继续完成，避免切回应用丢掉尚未写回的分段。
+    public func enterForeground() {
+        guard backgroundMode else { return }
         backgroundMode = false
-        handOffBlocked = []
-        var reclaimed: [UUID] = []
-        for i in items.indices where items[i].backgrounded && items[i].status == .running {
-            leaveBackground(i)
-            items[i].status = .queued
-            reclaimed.append(items[i].id)
-        }
-        if !reclaimed.isEmpty {
-            Log.info("回到前台：\(reclaimed.count) 个后台下载收回前台继续")
-            changed(force: true)
-        }
+        handOffBlocked.removeAll()
         schedule()
-        return reclaimed
     }
 
     /// 在后台时把排队的单文件任务交给后台会话：先探测大小、规划分片（同时最多探测 4 个），再按段提交
