@@ -113,6 +113,39 @@ final class BackgroundHandoffTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: engine.fileURL(for: item)!), expected(size))
     }
 
+    func testFailedBackgroundChunkDoesNotCancelOtherChunks() async throws {
+        let engine = makeEngine(connections: 4)
+        let size = 8 * 1024 * 1024
+        let id = await engine.enqueue(DownloadRequest(url: "\(server!)/file/\(size)?slow=1", fileName: "one-failed.bin"))
+        try await waitStarted(engine, id)
+        let jobs = await engine.enterBackground()
+        XCTAssertGreaterThanOrEqual(jobs.count, 2)
+        guard let failed = jobs.first, jobs.count >= 2 else { return }
+
+        await engine.backgroundChunkFailed(itemId: id, chunkIndex: failed.chunkIndex, offset: failed.offset, end: failed.end)
+        let pending = await engine.snapshot().first { $0.id == id }!
+        XCTAssertTrue(pending.backgrounded)
+        XCTAssertEqual(pending.status, .running)
+        let reloaded = try JSONDecoder().decode(DownloadItem.self, from: JSONEncoder().encode(pending))
+        XCTAssertEqual(reloaded.failedBackgroundChunks, [failed.chunkIndex])
+
+        for job in jobs.dropFirst() {
+            let (status, file) = try await simulate(job)
+            let ok = await engine.applyBackgroundChunk(itemId: id, chunkIndex: job.chunkIndex, offset: job.offset,
+                                                       end: job.end, status: status, file: file)
+            XCTAssertTrue(ok)
+        }
+        let fallback = await engine.snapshot().first { $0.id == id }!
+        XCTAssertFalse(fallback.backgrounded)
+        XCTAssertEqual(fallback.status, .queued)
+        XCTAssertTrue(jobs.dropFirst().allSatisfy { fallback.chunks[$0.chunkIndex].isDone })
+        XCTAssertFalse(fallback.chunks[failed.chunkIndex].isDone)
+
+        await engine.enterForeground()
+        let item = try await wait(engine, id, for: .completed, timeout: 60)
+        XCTAssertEqual(try Data(contentsOf: engine.fileURL(for: item)!), expected(size))
+    }
+
     func testRelaunchKeepsBackgroundedAndReconciles() async throws {
         var engine: DownloadEngine? = makeEngine(connections: 4)
         let size = 6 * 1024 * 1024
