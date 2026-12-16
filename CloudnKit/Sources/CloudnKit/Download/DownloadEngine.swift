@@ -85,6 +85,7 @@ public actor DownloadEngine {
                 var copy = item
                 if (copy.status == .running && !copy.backgrounded) || copy.status == .merging { copy.status = .paused }
                 if copy.status != .running { copy.backgrounded = false }
+                if !copy.backgrounded { copy.failedBackgroundChunks.removeAll() }
                 return copy
             }
             items = restored
@@ -691,6 +692,7 @@ public actor DownloadEngine {
         items[i].chunks = chunks
         progress[id] = TransferProgress(chunks: chunks, total: items[i].totalBytes)
         items[i].backgrounded = true
+        items[i].failedBackgroundChunks.removeAll()
         items[i].speed = 0
         return Self.backgroundJobs(itemId: id, chunks: chunks, url: request.url, headers: request.headers)
     }
@@ -731,25 +733,12 @@ public actor DownloadEngine {
         return jobs
     }
 
-    /// 回到前台：交给后台会话的任务收回前台（已写回的分片保留），多连接、限速重新生效。
-    /// 返回收回的任务，调用方据此撤掉它们在后台会话里的任务
-    @discardableResult
-    public func enterForeground() -> [UUID] {
-        guard backgroundMode else { return [] }
+    /// 恢复前台调度，但让已交给系统的任务继续完成，避免切回应用丢掉尚未写回的分段。
+    public func enterForeground() {
+        guard backgroundMode else { return }
         backgroundMode = false
-        handOffBlocked = []
-        var reclaimed: [UUID] = []
-        for i in items.indices where items[i].backgrounded && items[i].status == .running {
-            leaveBackground(i)
-            items[i].status = .queued
-            reclaimed.append(items[i].id)
-        }
-        if !reclaimed.isEmpty {
-            Log.info("回到前台：\(reclaimed.count) 个后台下载收回前台继续")
-            changed(force: true)
-        }
+        handOffBlocked.removeAll()
         schedule()
-        return reclaimed
     }
 
     /// 在后台时把排队的单文件任务交给后台会话：先探测大小、规划分片（同时最多探测 4 个），再按段提交
@@ -880,11 +869,12 @@ public actor DownloadEngine {
         }
         items[i].chunks[chunkIndex] = chunk
         backgroundBytes[itemId]?[chunkIndex] = nil
+        items[i].failedBackgroundChunks.remove(chunkIndex)
         progress[itemId] = TransferProgress(chunks: items[i].chunks, total: items[i].totalBytes)
         syncProgress(i)
         if inBackground && items[i].chunks.allSatisfy(\.isDone) {
             await finish(itemId, output: dest)
-        } else {
+        } else if !inBackground || !fallBackIfOnlyFailedChunksRemain(i) {
             changed(force: true)
         }
         return true
@@ -892,8 +882,10 @@ public actor DownloadEngine {
 
     /// 后台会话的下载进度（只用于显示；数据写回前不改分片计划，失败时前台才能从正确位置续传）
     public func backgroundProgress(itemId: UUID, chunkIndex: Int, offset: Int64, written: Int64) {
-        guard let i = index(itemId), items[i].backgrounded, chunkIndex < items[i].chunks.count else { return }
+        guard let i = index(itemId), items[i].backgrounded, items[i].chunks.indices.contains(chunkIndex),
+              !items[i].failedBackgroundChunks.contains(chunkIndex) else { return }
         let chunk = items[i].chunks[chunkIndex]
+        guard !chunk.isDone else { return }
         // 偏移之前已落盘的部分已计入 chunk.received，这里只记新增
         let alreadyOnDisk = chunk.end < 0 ? 0 : offset - chunk.start - chunk.received
         backgroundBytes[itemId, default: [:]][chunkIndex] = max(0, written + alreadyOnDisk)
@@ -910,12 +902,31 @@ public actor DownloadEngine {
 
     static let backgroundPushInterval: TimeInterval = 0.5
 
-    /// 后台分片失败：任务退回前台引擎，从已写回数据文件的位置续传（已写回的段保留）。
-    /// 应用还在后台时先排队，回到前台再开始（不再交给后台会话，免得反复失败）
-    public func backgroundChunkFailed(itemId: UUID) {
+    /// 一段最终失败时保留其他仍在下载的段，等它们落盘后只补缺失的段。
+    public func backgroundChunkFailed(itemId: UUID, chunkIndex: Int? = nil, offset: Int64? = nil, end: Int64? = nil) {
         guard let i = index(itemId), items[i].backgrounded else { return }
-        Log.error("后台分片失败，退回前台：\(items[i].request.fileName)")
+        guard let chunkIndex else {
+            returnFromBackground(i, block: true)
+            return
+        }
+        guard items[i].chunks.indices.contains(chunkIndex) else { return }
+        let chunk = items[i].chunks[chunkIndex]
+        guard !chunk.isDone,
+              end == nil || end == chunk.end,
+              offset == nil || offset == (chunk.end < 0 ? 0 : chunk.start + chunk.received) else { return }
+        guard items[i].failedBackgroundChunks.insert(chunkIndex).inserted else { return }
+        backgroundBytes[itemId]?[chunkIndex] = nil
+        syncProgress(i)
+        if !fallBackIfOnlyFailedChunksRemain(i) { changed(force: true) }
+    }
+
+    private func fallBackIfOnlyFailedChunksRemain(_ i: Int) -> Bool {
+        let failed = items[i].failedBackgroundChunks
+        guard !failed.isEmpty,
+              items[i].chunks.indices.allSatisfy({ items[i].chunks[$0].isDone || failed.contains($0) }) else { return false }
+        Log.error("后台分片失败，保留已写入数据，只续传缺失分片：\(items[i].request.fileName)，\(failed.count) 段")
         returnFromBackground(i, block: true)
+        return true
     }
 
     /// 启动时核对：标记为后台下载、但系统会话里已没有对应任务的（例如被用户强制退出），退回前台
@@ -969,6 +980,7 @@ public actor DownloadEngine {
         guard items[i].backgrounded else { return }
         let id = items[i].id
         items[i].backgrounded = false
+        items[i].failedBackgroundChunks.removeAll()
         backgroundBytes[id] = nil
         progress[id] = TransferProgress(chunks: items[i].chunks, total: items[i].totalBytes)
         items[i].receivedBytes = items[i].chunks.reduce(0) { $0 + $1.received }

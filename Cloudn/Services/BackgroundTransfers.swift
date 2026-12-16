@@ -4,7 +4,7 @@ import Foundation
 
 /// 系统后台下载会话：应用退到后台时，单文件任务剩余的部分切成小段（≤32MB）交给它继续下载（锁屏、进程被系统回收也不中断）。
 /// 每段下完就按偏移写回引擎的数据文件；某段因网络问题失败时在后台从这一段的起点重试两次，
-/// 仍失败（或服务器拒绝）才把任务退回前台引擎，从已写回的位置续传（已写回的段都保留）。
+/// 仍失败（或服务器拒绝）时让其余分片继续，全部落盘后再补下失败的分片。
 ///
 /// 没有用 resume data 续传失败的段：我们的请求自带 Range 头，系统续传时如何改写 Range 没有文档保证，
 /// 拼错了位置会悄悄写坏文件；段已经切得很小，从段起点重下的代价有限。
@@ -125,17 +125,21 @@ final class BackgroundTransfers: NSObject, URLSessionDownloadDelegate, @unchecke
         do {
             try FileManager.default.moveItem(at: location, to: file)
         } catch {
-            fail(job.itemId)
+            let cause = error as NSError
+            if retryLater(downloadTask, reason: "暂存失败 \(cause.domain)/\(cause.code)") { return }
+            fail(job, reason: "暂存失败 \(cause.domain)/\(cause.code)")
             return
         }
         beginApply()
-        lock.lock()
-        retries[downloadTask.taskDescription ?? ""] = nil
-        lock.unlock()
         Task { [engine] in
             let ok = await engine.applyBackgroundChunk(itemId: job.itemId, chunkIndex: job.chunkIndex, offset: job.offset, end: job.end,
                                                        status: status, file: file)
-            if !ok { self.fail(job.itemId) }
+            if ok {
+                self.clearRetry(downloadTask.taskDescription)
+            } else if !(200..<300).contains(status) || !self.retryLater(downloadTask, reason: "写回拒绝 HTTP \(status)") {
+                self.clearRetry(downloadTask.taskDescription)
+                await self.recordFailure(job, reason: "写回拒绝 HTTP \(status)")
+            }
             self.endApply()
         }
     }
@@ -164,8 +168,9 @@ final class BackgroundTransfers: NSObject, URLSessionDownloadDelegate, @unchecke
         if (error as NSError).domain == NSURLErrorDomain && (error as NSError).code == NSURLErrorCancelled { return }
         // 网络问题：这一段从它自己的起点在后台重下，其余段不受影响
         if Self.isTransient(error), retryLater(task, reason: error.localizedDescription) { return }
-        Log.error("后台分段失败：\(error.localizedDescription)")
-        fail(job.itemId)
+        let cause = error as NSError
+        clearRetry(task.taskDescription)
+        fail(job, reason: "\(cause.domain)/\(cause.code)")
     }
 
     /// 这一段按原请求（同一 Range）在后台重新下载；超过次数返回 false，由调用方按失败处理
@@ -208,12 +213,24 @@ final class BackgroundTransfers: NSObject, URLSessionDownloadDelegate, @unchecke
 
     // MARK: 内部
 
-    /// 任何一个分片失败，整个任务退回前台续传，并撤掉它在会话里的其余分片
-    private func fail(_ itemId: UUID) {
-        cancel(itemId: itemId)
+    private typealias JobLocation = (itemId: UUID, chunkIndex: Int, offset: Int64, end: Int64)
+
+    private func clearRetry(_ description: String?) {
+        guard let description else { return }
+        lock.lock()
+        retries[description] = nil
+        lock.unlock()
+    }
+
+    private func recordFailure(_ job: JobLocation, reason: String) async {
+        Log.error("后台分段失败 #\(job.chunkIndex) [\(job.offset)-\(job.end)]：\(reason)")
+        await engine.backgroundChunkFailed(itemId: job.itemId, chunkIndex: job.chunkIndex, offset: job.offset, end: job.end)
+    }
+
+    private func fail(_ job: JobLocation, reason: String) {
         beginApply()
-        Task { [engine] in
-            await engine.backgroundChunkFailed(itemId: itemId)
+        Task {
+            await self.recordFailure(job, reason: reason)
             self.endApply()
         }
     }

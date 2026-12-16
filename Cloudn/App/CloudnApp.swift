@@ -29,6 +29,9 @@ struct CloudnApp: App {
             }
             .environment(model)
             .onOpenURL { model.handle(url: $0) }
+            .onChange(of: model.settings.liveActivity) {
+                model.downloads.refreshLiveActivity()
+            }
             .preferredColorScheme(model.settings.appearance.colorScheme)
             .tint(model.settings.accentColor)
             .environment(\.accentTint, model.settings.accentUIColor)

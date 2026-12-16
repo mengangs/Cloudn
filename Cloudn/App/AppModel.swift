@@ -89,10 +89,14 @@ final class AppModel {
         Task { [transfers] in await engine.setBackgroundSubmitter { [weak transfers] jobs in transfers?.submit(jobs) } }
         // 兜底：被系统在后台拉起、之后用户才打开应用时，场景的 .active 不一定会走到 scenePhaseChanged，
         // 应用一变成活跃就把引擎切回前台（重复调用无副作用）
-        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-            Task { transfers.cancel(itemIds: Set(await engine.enterForeground())) }
-        }
         downloads = DownloadStore(engine: engine, resolvers: resolvers, videoService: videoService, background: background)
+        let store = downloads
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak store] _ in
+            Task { @MainActor in
+                await engine.enterForeground()
+                store?.refreshLiveActivity()
+            }
+        }
         torrents = TorrentFetchStore(cacheDirectory: engine.torrentCacheDirectory,
                                      extraTrackers: { [settings] in settings.useExtraTrackers ? TorrentDefaults.publicTrackers : [] })
         background.reconcile()
@@ -333,11 +337,9 @@ final class AppModel {
             Notifier.resetSummary()
             let ids = suspendedIds
             suspendedIds = []
-            let sessions = background
             Task {
-                // 交给后台会话的任务收回前台（已写回的段保留），多连接、限速重新生效；会话里没下完的段撤掉
-                let reclaimed = await engine.enterForeground()
-                sessions.cancel(itemIds: Set(reclaimed))
+                // 系统已经接手的普通文件不取消，避免重新下载未落盘的分段。
+                await engine.enterForeground()
                 await engine.endSuspension()
                 if !ids.isEmpty { await engine.resume(ids) }
             }

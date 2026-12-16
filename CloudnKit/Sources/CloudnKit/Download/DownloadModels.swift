@@ -178,6 +178,8 @@ public struct DownloadItem: Codable, Identifiable, Sendable, Hashable {
     public var segmentsTotal: Int
     /// 剩余分片已交给系统后台下载会话（状态仍为 running）
     public var backgrounded: Bool = false
+    /// 等其余系统分片落盘后，再交回前台重试这些分片。旧任务表没有此字段。
+    var failedBackgroundChunks: Set<Int> = []
     /// 完成后已移动到用户选择的文件夹（展示用的位置描述）；此时 outputPath 为空
     public var exportedTo: String?
     /// 瞬时速度（不落盘）
@@ -190,7 +192,7 @@ public struct DownloadItem: Codable, Identifiable, Sendable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, request, status, totalBytes, receivedBytes, errorMessage, createdAt, finishedAt, outputPath, chunks, phase, segmentsDone, segmentsTotal
-        case backgrounded, exportedTo
+        case backgrounded, failedBackgroundChunks, exportedTo
     }
 
     /// 兼容旧版任务表：新增字段缺失时取默认值
@@ -210,6 +212,7 @@ public struct DownloadItem: Codable, Identifiable, Sendable, Hashable {
         segmentsDone = try c.decodeIfPresent(Int.self, forKey: .segmentsDone) ?? 0
         segmentsTotal = try c.decodeIfPresent(Int.self, forKey: .segmentsTotal) ?? 0
         backgrounded = try c.decodeIfPresent(Bool.self, forKey: .backgrounded) ?? false
+        failedBackgroundChunks = (try? c.decode(Set<Int>.self, forKey: .failedBackgroundChunks)) ?? []
         exportedTo = try c.decodeIfPresent(String.self, forKey: .exportedTo)
     }
 

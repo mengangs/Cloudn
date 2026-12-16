@@ -113,6 +113,39 @@ final class BackgroundHandoffTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: engine.fileURL(for: item)!), expected(size))
     }
 
+    func testFailedBackgroundChunkDoesNotCancelOtherChunks() async throws {
+        let engine = makeEngine(connections: 4)
+        let size = 8 * 1024 * 1024
+        let id = await engine.enqueue(DownloadRequest(url: "\(server!)/file/\(size)?slow=1", fileName: "one-failed.bin"))
+        try await waitStarted(engine, id)
+        let jobs = await engine.enterBackground()
+        XCTAssertGreaterThanOrEqual(jobs.count, 2)
+        guard let failed = jobs.first, jobs.count >= 2 else { return }
+
+        await engine.backgroundChunkFailed(itemId: id, chunkIndex: failed.chunkIndex, offset: failed.offset, end: failed.end)
+        let pending = await engine.snapshot().first { $0.id == id }!
+        XCTAssertTrue(pending.backgrounded)
+        XCTAssertEqual(pending.status, .running)
+        let reloaded = try JSONDecoder().decode(DownloadItem.self, from: JSONEncoder().encode(pending))
+        XCTAssertEqual(reloaded.failedBackgroundChunks, [failed.chunkIndex])
+
+        for job in jobs.dropFirst() {
+            let (status, file) = try await simulate(job)
+            let ok = await engine.applyBackgroundChunk(itemId: id, chunkIndex: job.chunkIndex, offset: job.offset,
+                                                       end: job.end, status: status, file: file)
+            XCTAssertTrue(ok)
+        }
+        let fallback = await engine.snapshot().first { $0.id == id }!
+        XCTAssertFalse(fallback.backgrounded)
+        XCTAssertEqual(fallback.status, .queued)
+        XCTAssertTrue(jobs.dropFirst().allSatisfy { fallback.chunks[$0.chunkIndex].isDone })
+        XCTAssertFalse(fallback.chunks[failed.chunkIndex].isDone)
+
+        await engine.enterForeground()
+        let item = try await wait(engine, id, for: .completed, timeout: 60)
+        XCTAssertEqual(try Data(contentsOf: engine.fileURL(for: item)!), expected(size))
+    }
+
     func testRelaunchKeepsBackgroundedAndReconciles() async throws {
         var engine: DownloadEngine? = makeEngine(connections: 4)
         let size = 6 * 1024 * 1024
@@ -183,23 +216,37 @@ final class BackgroundHandoffTests: XCTestCase {
         await engine.pause(id)
     }
 
-    /// 回到前台：后台下载收回前台继续（已写回的段保留），结果逐字节一致
-    func testEnterForegroundReclaims() async throws {
+    /// 回到前台：保留系统下载和在途进度，结果逐字节一致
+    func testEnterForegroundKeepsSystemTransfer() async throws {
         let engine = makeEngine(connections: 2)
         await engine.setHandOffPieceSize(1024 * 1024)
         let size = 5 * 1024 * 1024
         let id = await engine.enqueue(DownloadRequest(url: "\(server!)/file/\(size)?slow=1", fileName: "fg.bin"))
         try await waitStarted(engine, id)
         let jobs = await engine.enterBackground()
-        XCTAssertFalse(jobs.isEmpty)
+        XCTAssertGreaterThanOrEqual(jobs.count, 2)
+        guard jobs.count >= 2 else { return }
         let (status, file) = try await simulate(jobs[0])
         _ = await engine.applyBackgroundChunk(itemId: id, chunkIndex: jobs[0].chunkIndex, offset: jobs[0].offset, end: jobs[0].end,
                                               status: status, file: file)
-        let reclaimed = await engine.enterForeground()
-        XCTAssertEqual(reclaimed, [id])
+        let pending = jobs[1]
+        await engine.backgroundProgress(itemId: id, chunkIndex: pending.chunkIndex, offset: pending.offset, written: 512)
+        let before = await engine.snapshot().first { $0.id == id }!
+        await engine.enterForeground()
         let back = await engine.snapshot().first { $0.id == id }!
-        XCTAssertFalse(back.backgrounded)
+        XCTAssertTrue(back.backgrounded)
+        XCTAssertEqual(back.status, .running)
+        XCTAssertEqual(back.receivedBytes, before.receivedBytes)
         XCTAssertTrue(back.chunks[jobs[0].chunkIndex].isDone)
+        let repeated = await engine.enterBackground()
+        XCTAssertTrue(repeated.isEmpty)
+        await engine.enterForeground()
+        for job in jobs.dropFirst() {
+            let (status, file) = try await simulate(job)
+            let ok = await engine.applyBackgroundChunk(itemId: id, chunkIndex: job.chunkIndex, offset: job.offset, end: job.end,
+                                                       status: status, file: file)
+            XCTAssertTrue(ok)
+        }
         let item = try await wait(engine, id, for: .completed, timeout: 60)
         XCTAssertEqual(try Data(contentsOf: engine.fileURL(for: item)!), expected(size))
     }
