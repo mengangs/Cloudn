@@ -40,32 +40,36 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r scripts/localization-requirements.txt
-      - run: bash scripts/test-core.sh
-      - name: Compile simulator app
-        if: ${{ !cancelled() }}
-        id: simulator
-        run: |
-          xcodebuild -project Cloudn.xcodeproj -scheme Cloudn -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
-            CODE_SIGNING_ALLOWED=NO build
-      - name: Check compiled simulator resources and launch
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
-        run: |
-          python3 scripts/validate-localizations.py --built-app build/sim/Build/Products/Debug-iphonesimulator/Cloudn.app
-          bash scripts/simulator-smoke.sh build/sim/Build/Products/Debug-iphonesimulator/Cloudn.app
       - name: Build unsigned IPA
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        timeout-minutes: 20
         run: bash scripts/build-ipa.sh
         env:
           CLOUDN_RELEASE_REPOSITORY: ${{ github.repository }}
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         with:
           name: Cloudn-unsigned-ipa
           path: |
             build/distribution/Cloudn-unsigned.ipa
             build/distribution/SHA256SUMS.txt
           if-no-files-found: error
+      - name: Compile simulator app
+        if: ${{ !cancelled() }}
+        id: simulator
+        timeout-minutes: 15
+        run: |
+          xcodebuild -project Cloudn.xcodeproj -scheme Cloudn -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Check compiled simulator resources and launch
+        timeout-minutes: 7
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        run: |
+          python3 scripts/validate-localizations.py --built-app build/sim/Build/Products/Debug-iphonesimulator/Cloudn.app
+          bash scripts/simulator-smoke.sh build/sim/Build/Products/Debug-iphonesimulator/Cloudn.app
+      - name: Run macOS core and localization tests
+        if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        run: bash scripts/test-core.sh
       - name: Check upstream Google Drive test fixtures
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         continue-on-error: true

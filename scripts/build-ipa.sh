@@ -18,7 +18,7 @@ if [[ -n "${CLOUDN_RELEASE_REPOSITORY:-}" ]]; then
 fi
 
 xcodebuild -project Cloudn.xcodeproj -scheme Cloudn -resolvePackageDependencies
-xcodebuild -project Cloudn.xcodeproj -scheme Cloudn -configuration Release \
+xcodebuild -quiet -project Cloudn.xcodeproj -scheme Cloudn -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath "$PWD/build/device" \
   "${settings[@]}" build | tee "$output/device-build.log"
 
