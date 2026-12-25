@@ -59,3 +59,9 @@ jobs:
             build/distribution/Cloudn-unsigned.ipa
             build/distribution/SHA256SUMS.txt
           if-no-files-found: error
+      - name: Check upstream Google Drive test fixtures
+        continue-on-error: true
+        working-directory: CloudnKit
+        env:
+          CLOUDN_LIVE: '1'
+        run: swift test --filter 'LiveDriveTests[./](testGoogleFolder|testGoogleFile|testGoogleSlides)$'

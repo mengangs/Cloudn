@@ -16,7 +16,7 @@ If you cloned the portable Git bundle, add upstream with `git remote add upstrea
 2. Keep upstream fixes, dependencies and license notices. Reconcile conflicts with the smallest localization changes. Preserve resource keys, container identifiers and storage formats used by existing installs. Compare changes in release, signing, app and extension configuration.
 3. Run the localization validator. Translate new user-facing strings and only add exception records for intentional integration or content values. Check new screens and any target added upstream.
 4. Run the core suite, build the simulator and IPA, and run the device checklist in [TEST_REPORT.md](TEST_REPORT.md). Update this baseline and the changelog. Submit the branch to the fork for review.
-5. After merging, choose a unique fork marketing version and release tag, update matching notes and build number, and publish by pushing that tag to the fork. Keep release tags off synchronization branches.
+5. After merging, choose a unique fork marketing version and a release tag such as `v1.4.3-localization.1`, update matching notes and build number, and publish by pushing that tag to the fork. Keep release tags off synchronization branches.
 
 Review new upstream Releases before staging a merge. The upstream live and screenshot workflows remain separate from release publishing. The validator catches new Chinese literals during each synchronization PR.
 

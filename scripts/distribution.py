@@ -11,7 +11,10 @@ from zipfile import ZipFile
 
 APP = "Payload/Cloudn.app/"
 BUNDLE_ID = "com.mengangs.Cloudn"
-EXTENSIONS = ("CloudnShare", "CloudnWidget")
+EXTENSIONS = {
+    "CloudnShare": ("Share", "com.apple.share-services"),
+    "CloudnWidget": ("Widget", "com.apple.widgetkit-extension"),
+}
 
 
 def inspect(ipa):
@@ -21,15 +24,17 @@ def inspect(ipa):
         if len(entries) != len(set(entries)) or archive.testzip():
             raise ValueError("Duplicate entries or failed ZIP integrity check")
         info = plistlib.loads(archive.read(APP + "Info.plist"))
-        for prefix, bundle_id in [(APP, BUNDLE_ID)] + [
-            (f"{APP}PlugIns/{extension}.appex/", f"{BUNDLE_ID}.{suffix}")
-            for extension, suffix in zip(EXTENSIONS, ("Share", "Widget"))
+        for prefix, bundle_id, extension_point in [(APP, BUNDLE_ID, None)] + [
+            (f"{APP}PlugIns/{extension}.appex/", f"{BUNDLE_ID}.{suffix}", point)
+            for extension, (suffix, point) in EXTENSIONS.items()
         ]:
             bundle = plistlib.loads(archive.read(prefix + "Info.plist"))
             if bundle["CFBundleIdentifier"] != bundle_id or bundle["MinimumOSVersion"] != "17.0":
                 raise ValueError(f"Unexpected bundle identity or minimum OS at {prefix}")
             if bundle.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]:
                 raise ValueError(f"Expected an iPhoneOS build at {prefix}")
+            if extension_point and bundle.get("NSExtension", {}).get("NSExtensionPointIdentifier") != extension_point:
+                raise ValueError(f"Unexpected extension point at {prefix}")
             with archive.open(prefix + bundle["CFBundleExecutable"]) as executable:
                 if executable.read(4) not in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"):
                     raise ValueError(f"Missing Mach-O executable at {prefix}")
@@ -53,9 +58,9 @@ def make_source(ipa, repository, tag, notes, out):
         raise ValueError("Expected owner/repository")
     info = inspect(ipa)
     version = info["CFBundleShortVersionString"]
-    if tag != f"v{version}" or not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+    if not re.fullmatch(rf"v{re.escape(version)}-localization\.[1-9][0-9]*", tag):
         raise ValueError("Release tag must match the IPA version")
-    if ipa.name != f"Cloudn-{tag}.ipa":
+    if ipa.name != "Cloudn.ipa":
         raise ValueError("IPA filename must match the published release asset")
     description = "Browse and download files, cloud shares, and media on your iPhone or iPad."
     base = f"https://github.com/{repository}"

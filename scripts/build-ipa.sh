@@ -24,6 +24,16 @@ xcodebuild -project Cloudn.xcodeproj -scheme Cloudn -configuration Release \
 
 app="$PWD/build/device/Build/Products/Release-iphoneos/Cloudn.app"
 python3 scripts/validate-localizations.py --built-app "$app"
+# Log each binary's device architecture, SDK and linked libraries before packaging.
+for bundle in "$app" "$app/PlugIns/"*.appex "$app/Frameworks/"*.framework; do
+  [[ -d "$bundle" ]] || continue
+  executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$bundle/Info.plist")
+  binary="$bundle/$executable"
+  xcrun lipo -verify_arch arm64 "$binary"
+  xcrun vtool -show-build "$binary"
+  xcrun otool -L "$binary"
+done
+
 ditto "$app" "$stage/Payload/Cloudn.app"
 (cd "$stage" && zip -qry "$name.ipa" Payload)
 python3 scripts/distribution.py verify "$stage/$name.ipa"

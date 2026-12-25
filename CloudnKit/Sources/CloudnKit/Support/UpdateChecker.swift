@@ -35,7 +35,7 @@ public enum UpdateChecker {
         if repository == upstreamRepository {
             return "https://raw.githubusercontent.com/\(repository)/main/altstore.json"
         }
-        return "https://github.com/\(repository)/releases/latest/download/altstore.json"
+        return "https://github.com/\(repository)/releases/latest/download/source.json"
     }
 
     /// 有更新返回新版本，已是最新返回 nil。includePrerelease 为 true 时预发布版也算
