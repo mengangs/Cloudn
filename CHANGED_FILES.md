@@ -25,6 +25,7 @@
 - [TEST_REPORT.md](TEST_REPORT.md)
 - [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md)
 - [docs/release-notes/v1.4.3-localization.1.md](docs/release-notes/v1.4.3-localization.1.md)
+- [docs/release-notes/v1.4.3-localization.2.md](docs/release-notes/v1.4.3-localization.2.md)
 - [scripts/build-ipa.sh](scripts/build-ipa.sh)
 - [scripts/distribution.py](scripts/distribution.py)
 - [scripts/localization-exceptions.json](scripts/localization-exceptions.json)
