@@ -1,6 +1,6 @@
 # Building and installing Cloudn
 
-Cloudn targets iOS and iPadOS 17.0 or later. Use macOS and Xcode 16 or later for the synchronized Xcode project. CI uses a GitHub-hosted macOS 26 runner with its latest stable available Xcode. CloudnKit is the local Swift 5.10 package and has no remote SwiftPM dependencies. CI exercises it with Swift 6.1 on Linux and the selected Xcode toolchain on macOS. Next to Xcode, install Python 3.12 and the two validator dependencies.
+Cloudn targets iOS and iPadOS 17.0 or later. Use macOS and Xcode 16 or later for the synchronized Xcode project. CI uses a GitHub-hosted Intel macOS 15 runner with its latest stable available Xcode. CloudnKit is the local Swift 5.10 package and has no remote SwiftPM dependencies. CI exercises it with Swift 6.1 on Linux and the selected Xcode toolchain on macOS. Next to Xcode, install Python 3.12 and the two validator dependencies.
 
 ```sh
 python3 -m pip install -r scripts/localization-requirements.txt

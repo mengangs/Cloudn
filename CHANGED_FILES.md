@@ -204,5 +204,6 @@
 - [CloudnShare/ShareViewController.swift](CloudnShare/ShareViewController.swift)
 - [CloudnWidget/CloudnWidgetBundle.swift](CloudnWidget/CloudnWidgetBundle.swift)
 - [CloudnWidget/DownloadActivityAttributes.swift](CloudnWidget/DownloadActivityAttributes.swift)
+- [CloudnKit/Tests/Server/test_server.py](CloudnKit/Tests/Server/test_server.py)
 - [Config/Info.plist](Config/Info.plist)
 - [README.md](README.md)

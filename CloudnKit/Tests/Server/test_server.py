@@ -121,4 +121,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    Server(("127.0.0.1", port), Handler).serve_forever()
+    with Server(("127.0.0.1", port), Handler) as server:
+        if port == 0:
+            print(server.server_port, flush=True)
+        server.serve_forever()

@@ -11,7 +11,7 @@ permissions:
 jobs:
   package:
     if: github.repository != 'mengangs/Cloudn' && startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-localization.')
-    runs-on: macos-26
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v5
       - uses: maxim-lobanov/setup-xcode@v1
