@@ -1,0 +1,1387 @@
+[
+  {
+    "file": "Cloudn/Services/AccountStore.swift",
+    "literal": "用户",
+    "reason": "Existing integration, diagnostic or data value. Review before translating."
+  },
+  {
+    "file": "Cloudn/Services/AuthBackup.swift",
+    "literal": "Cloudn-认证备份-.",
+    "reason": "Existing transfer source, persisted file name, or local/remote path."
+  },
+  {
+    "file": "Cloudn/Services/BatchJob.swift",
+    "literal": "批量下载",
+    "reason": "Existing integration, diagnostic or data value. Review before translating."
+  },
+  {
+    "file": "Cloudn/Services/MSERecorder.swift",
+    "literal": "网页录制",
+    "reason": "Stable platform or source identifier. Localized at presentation where applicable."
+  },
+  {
+    "file": "Cloudn/Services/MSERecorder.swift",
+    "literal": "（声音）",
+    "reason": "Stable platform or source identifier. Localized at presentation where applicable."
+  },
+  {
+    "file": "Cloudn/Services/MSERecorder.swift",
+    "literal": "（画面）",
+    "reason": "Stable platform or source identifier. Localized at presentation where applicable."
+  },
+  {
+    "file": "Cloudn/Views/Accounts/PasswordLoginView.swift",
+    "literal": "短信验证码",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Accounts/PasswordLoginView.swift",
+    "literal": "账号密码",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Accounts/PasswordLoginView.swift",
+    "literal": "验证新设备",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Accounts/PlatformLayoutView.swift",
+    "literal": "网盘",
+    "reason": "Stable enum raw value, file label, or matching token."
+  },
+  {
+    "file": "Cloudn/Views/Accounts/PlatformLayoutView.swift",
+    "literal": "视频平台",
+    "reason": "Stable enum raw value, file label, or matching token."
+  },
+  {
+    "file": "Cloudn/Views/Accounts/WebLoginView.swift",
+    "literal": "(document.body ? document.body.innerText.length + ' 字 / ' + document.body.children.length + ' 个元素' : '没有 body') + ' · ' + navigator.userAgent",
+    "reason": "Embedded web integration or diagnostic script, interpreted by the web view."
+  },
+  {
+    "file": "Cloudn/Views/Components/FilePreview.swift",
+    "literal": "格式转换",
+    "reason": "Existing integration, diagnostic or data value. Review before translating."
+  },
+  {
+    "file": "Cloudn/Views/Downloads/DownloadsView.swift",
+    "literal": "全部",
+    "reason": "Stable enum raw value, file label, or matching token."
+  },
+  {
+    "file": "Cloudn/Views/Downloads/DownloadsView.swift",
+    "literal": "失败",
+    "reason": "Stable enum raw value, file label, or matching token."
+  },
+  {
+    "file": "Cloudn/Views/Downloads/DownloadsView.swift",
+    "literal": "已完成",
+    "reason": "Stable enum raw value, file label, or matching token."
+  },
+  {
+    "file": "Cloudn/Views/Downloads/DownloadsView.swift",
+    "literal": "进行中",
+    "reason": "Stable enum raw value, file label, or matching token."
+  },
+  {
+    "file": "Cloudn/Views/Drive/OfflineDownloadViews.swift",
+    "literal": "离线任务",
+    "reason": "Existing integration, diagnostic or data value. Review before translating."
+  },
+  {
+    "file": "Cloudn/Views/GitHub/GitHubViews.swift",
+    "literal": "文件",
+    "reason": "Stable enum raw value, file label, or matching token."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/ResolveView.swift",
+    "literal": "登录",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/ResolveView.swift",
+    "literal": "直链",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/ShareBrowserModel.swift",
+    "literal": "不存在",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/ShareBrowserModel.swift",
+    "literal": "删除",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/ShareBrowserModel.swift",
+    "literal": "取消",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/ShareBrowserModel.swift",
+    "literal": "失效",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/ShareBrowserModel.swift",
+    "literal": "密码",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/ShareBrowserModel.swift",
+    "literal": "封禁",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/ShareBrowserModel.swift",
+    "literal": "提取码",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/ShareBrowserModel.swift",
+    "literal": "访问码",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/ShareBrowserModel.swift",
+    "literal": "过期",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/ShareBrowserModel.swift",
+    "literal": "违规",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/SnifferView.swift",
+    "literal": "\"\"\"\n    (function(){\n      if (window.__cloudnSniff) return; window.__cloudnSniff = true;\n      var seen = {};\n      var rx = /\\\\.(m3u8|mp4|m4v|mov|webm|flv|mkv|mp3|m4a|aac|wav|ogg|flac|opus)(\\\\?|#|$)/i;\n      function report(u, fromMedia){\n        try {\n          if (!u || typeof u !== 'string') return;\n          if (u.indexOf('blob:') === 0 || u.indexOf('data:') === 0) return;\n          u = new URL(u, location.href).href;\n          if (seen[u]) return;\n          if (!fromMedia && !rx.test(u) && !/mime_type=video|mime_type=application\\\\/x-mpegurl/i.test(u)) return;\n          seen[u] = 1;\n          window.webkit.messageHandlers.cloudnSniff.postMessage({url: u, page: location.href, title: document.title || ''});\n        } catch (e) {}\n      }\n      try { new PerformanceObserver(function(list){ list.getEntries().forEach(function(e){ report(e.name, false); }); })\n              .observe({entryTypes: ['resource']}); } catch (e) {}\n      try { (performance.getEntriesByType('resource') || []).forEach(function(e){ report(e.name, false); }); } catch (e) {}\n      var originalFetch = window.fetch;\n      if (originalFetch) {\n        window.fetch = function(input){\n          try { report(typeof input === 'string' ? input : (input && input.url), false); } catch (e) {}\n          return originalFetch.apply(this, arguments);\n        };\n      }\n      var originalOpen = XMLHttpRequest.prototype.open;\n      XMLHttpRequest.prototype.open = function(method, url){\n        try { report(String(url), false); } catch (e) {}\n        return originalOpen.apply(this, arguments);\n      };\n      setInterval(function(){\n        try {\n          document.querySelectorAll('video, audio, source').forEach(function(el){ report(el.currentSrc || el.src, true); });\n        } catch (e) {}\n      }, 1500);\n      // 正片地址常写在页面源码 / 内嵌数据里（含 JSON 转义的斜杠），定时扫一遍\n      var scans = 0;\n      function scanPage(){\n        try {\n          var html = document.documentElement ? document.documentElement.outerHTML : '';\n          if (html.length > 6000000) return;\n          var re = /https?:(?:\\\\\\\\?\\\\/){2}[^\"'\\\\s<>]+?\\\\.(?:m3u8|mp4|m4v)(?:\\\\?[^\"'\\\\s<>]*)?/gi, m;\n          while ((m = re.exec(html)) !== null) {\n            report(m[0].replace(/\\\\\\\\\\\\//g, '/').replace(/\\\\\\\\u0026/gi, '&').replace(/&amp;/g, '&'), false);\n          }\n        } catch (e) {}\n      }\n      var scanTimer = setInterval(function(){ scanPage(); if (++scans >= 10) clearInterval(scanTimer); }, 3000);\n      // 很多网站要点播放才去加载正片：页面加载完后把最大的那个视频静音播放一下\n      window.addEventListener('load', function(){\n        setTimeout(function(){\n          try {\n            if (window.top !== window) return;\n            var best = null, area = 0;\n            document.querySelectorAll('video').forEach(function(v){\n              var r = v.getBoundingClientRect(); var a = r.width * r.height;\n              if (a > area) { area = a; best = v; }\n            });\n            if (best && best.paused && area > 40000) {\n              best.muted = true;\n              var p = best.play(); if (p && p.catch) p.catch(function(){});\n            }\n          } catch (e) {}\n          scanPage();\n        }, 1500);\n      });\n    })();\n    \"\"\"",
+    "reason": "Embedded web integration or diagnostic script, interpreted by the web view."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/SnifferView.swift",
+    "literal": "#\"\"\"\n    (function(){\n      if (window.__cloudnMSE) return; window.__cloudnMSE = true;\n      var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.cloudnMSE;\n      if (!handler) return;\n      var PIECE = 512 * 1024;\n      var frameKey = Math.random().toString(36).slice(2, 10);\n      var nextId = 1;\n      var session = 0;\n      function post(msg){ try { handler.postMessage(msg); } catch (e) {} }\n      function owner(proto, name){\n        while (proto && !Object.prototype.hasOwnProperty.call(proto, name)) proto = Object.getPrototypeOf(proto);\n        return proto;\n      }\n      function bytesOf(data){\n        try {\n          if (data instanceof ArrayBuffer) return new Uint8Array(data);\n          if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);\n        } catch (e) {}\n        return null;\n      }\n      function isInit(u8){\n        if (u8.length >= 8) {\n          var t = String.fromCharCode(u8[4], u8[5], u8[6], u8[7]);\n          if (t === 'ftyp' || t === 'moov') return true;\n        }\n        return u8.length >= 4 && u8[0] === 0x1A && u8[1] === 0x45 && u8[2] === 0xDF && u8[3] === 0xA3;\n      }\n      function b64(u8){\n        var s = '', step = 0x8000;\n        for (var i = 0; i < u8.length; i += step) s += String.fromCharCode.apply(null, u8.subarray(i, Math.min(u8.length, i + step)));\n        return btoa(s);\n      }\n      function announce(info){\n        post({type: 'sb', sb: info.id, mime: info.mime, page: location.href, title: document.title || ''});\n      }\n      function send(info, u8){\n        var parts = Math.max(1, Math.ceil(u8.length / PIECE));\n        for (var p = 0; p < parts; p++) {\n          var piece = u8.subarray(p * PIECE, Math.min(u8.length, (p + 1) * PIECE));\n          post({type: 'data', sb: info.id, mime: info.mime, seq: info.seq++, part: p, parts: parts, data: b64(piece)});\n        }\n      }\n      function onAppend(sb, data){\n        var info = sb.__cloudnInfo;\n        if (!info) return;\n        var u8 = bytesOf(data);\n        if (!u8 || !u8.length) return;\n        var init = isInit(u8);\n        // 记住最近的初始化段：录制中途开始时先补发它，否则录到的媒体段无法播放\n        if (init && u8.length <= 4 * 1024 * 1024) info.init = u8.slice();\n        if (!session) return;\n        if (info.session !== session) {\n          info.session = session;\n          if (!init && info.init) send(info, info.init);\n        }\n        send(info, u8);\n      }\n      function track(sb, mime){\n        if (!sb || sb.__cloudnInfo) return;\n        var info = {id: frameKey + '-' + (nextId++), mime: String(mime || ''), seq: 0, session: 0, init: null};\n        try { Object.defineProperty(sb, '__cloudnInfo', {value: info, enumerable: false}); } catch (e) { sb.__cloudnInfo = info; }\n        announce(info);\n      }\n      function patchAppend(proto){\n        if (!proto || typeof proto.appendBuffer !== 'function' || proto.appendBuffer.__cloudn) return;\n        var orig = proto.appendBuffer;\n        var wrapped = function(data){\n          // 先交给原方法：它抛错（如缓冲区满）时页面会重试，这次不能记\n          var result = orig.apply(this, arguments);\n          try { onAppend(this, data); } catch (e) {}\n          return result;\n        };\n        wrapped.__cloudn = true;\n        proto.appendBuffer = wrapped;\n      }\n      function patchChangeType(proto){\n        if (!proto || typeof proto.changeType !== 'function' || proto.changeType.__cloudn) return;\n        var orig = proto.changeType;\n        var wrapped = function(type){\n          var result = orig.apply(this, arguments);\n          try {\n            var info = this.__cloudnInfo;\n            if (info) { info.mime = String(type || ''); info.init = null; announce(info); }\n          } catch (e) {}\n          return result;\n        };\n        wrapped.__cloudn = true;\n        proto.changeType = wrapped;\n      }\n      function patchBuffer(proto){\n        patchAppend(owner(proto, 'appendBuffer'));\n        patchChangeType(owner(proto, 'changeType'));\n      }\n      function patchSource(proto){\n        proto = owner(proto, 'addSourceBuffer');\n        if (!proto || typeof proto.addSourceBuffer !== 'function' || proto.addSourceBuffer.__cloudn) return;\n        var orig = proto.addSourceBuffer;\n        var wrapped = function(mime){\n          var sb = orig.apply(this, arguments);\n          try { patchBuffer(Object.getPrototypeOf(sb)); track(sb, mime); } catch (e) {}\n          return sb;\n        };\n        wrapped.__cloudn = true;\n        proto.addSourceBuffer = wrapped;\n      }\n      ['MediaSource', 'ManagedMediaSource', 'WebKitMediaSource'].forEach(function(name){\n        try { if (window[name] && window[name].prototype) patchSource(window[name].prototype); } catch (e) {}\n      });\n      ['SourceBuffer', 'ManagedSourceBuffer'].forEach(function(name){\n        try { if (window[name] && window[name].prototype) patchBuffer(window[name].prototype); } catch (e) {}\n      });\n      // 应用通过它开始（录制编号）/ 停止（0）录制\n      window.__cloudnSetRecord = function(n){ session = Number(n) || 0; };\n    })();\n    \"\"\"#",
+    "reason": "Embedded web integration or diagnostic script, interpreted by the web view."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/SnifferView.swift",
+    "literal": "网页嗅探",
+    "reason": "Existing transfer source, persisted file name, or local/remote path."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/TorrentView.swift",
+    "literal": "磁力链接",
+    "reason": "Existing transfer source, persisted file name, or local/remote path."
+  },
+  {
+    "file": "Cloudn/Views/Resolve/VideoResultView.swift",
+    "literal": "的作品",
+    "reason": "Existing diagnostic matching, transfer source identifier, or content classification."
+  },
+  {
+    "file": "Cloudn/Views/Settings/DownloadSettingsViews.swift",
+    "literal": "直链",
+    "reason": "Stable platform or source identifier. Localized at presentation where applicable."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Download/HLSTransfer.swift",
+    "literal": "该视频使用 DRM 加密，无法下载",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Download/TSRemuxer.swift",
+    "literal": "fourcc 必须 4 字节",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Aliyun.swift",
+    "literal": "阿里云盘分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Aliyun.swift",
+    "literal": "阿里云盘用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/AliyunDrive.swift",
+    "literal": "删除",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/AliyunDrive.swift",
+    "literal": "备份文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/AliyunDrive.swift",
+    "literal": "相册",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/AliyunDrive.swift",
+    "literal": "移动",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Baidu.swift",
+    "literal": "Cloudn临时转存",
+    "reason": "Existing transfer source, persisted file name, or local/remote path."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Baidu.swift",
+    "literal": "百度网盘分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Baidu.swift",
+    "literal": "百度网盘用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/BaiduOffline.swift",
+    "literal": "离线任务",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/C139.swift",
+    "literal": "139 网盘分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/C139.swift",
+    "literal": "分享  个文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/C139.swift",
+    "literal": "手机图片",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Cloud189.swift",
+    "literal": "#\"(?:访问码|提取码|密码)\\s*[：:]\\s*([A-Za-z0-9]{4,8})\"#",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Cloud189.swift",
+    "literal": "图形",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Cloud189.swift",
+    "literal": "天翼云盘分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Cloud189.swift",
+    "literal": "天翼云盘用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Cloud189.swift",
+    "literal": "失效",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Cloud189.swift",
+    "literal": "超时",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Cloud189.swift",
+    "literal": "过期",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Cloud189.swift",
+    "literal": "验证码",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/CtFile.swift",
+    "literal": "不存在",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/CtFile.swift",
+    "literal": "删除",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/CtFile.swift",
+    "literal": "城通网盘分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/CtFile.swift",
+    "literal": "城通网盘文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/CtFile.swift",
+    "literal": "城通网盘：",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/CtFile.swift",
+    "literal": "密码",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/CtFile.swift",
+    "literal": "提取码",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/DriveManager.swift",
+    "literal": " 提取码：",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Dropbox.swift",
+    "literal": "Dropbox 分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Dropbox.swift",
+    "literal": "Dropbox 分享 .zip",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Dropbox.swift",
+    "literal": "Dropbox 分享.zip",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Dropbox.swift",
+    "literal": "Dropbox 文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Dropbox.swift",
+    "literal": "Dropbox 用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Dropbox.swift",
+    "literal": "Dropbox 空间不足",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Dropbox.swift",
+    "literal": "保存位置有误或已有同名文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Dropbox.swift",
+    "literal": "失败",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Dropbox.swift",
+    "literal": "文件不存在",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Dropbox.swift",
+    "literal": "链接无效",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/GoogleDrive.swift",
+    "literal": "Google 云端硬盘分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/GoogleDrive.swift",
+    "literal": "配额",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/GoogleDriveAPI.swift",
+    "literal": "Google 用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/GuangYa.swift",
+    "literal": "Cloudn临时转存_",
+    "reason": "Existing transfer source, persisted file name, or local/remote path."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/GuangYa.swift",
+    "literal": "上传已完成",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/GuangYa.swift",
+    "literal": "光鸭云盘分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/GuangYa.swift",
+    "literal": "光鸭分享下载受限，请在官网确认该分享的下载权限",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/GuangYa.swift",
+    "literal": "光鸭分享已取消、过期或不可访问",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/GuangYa.swift",
+    "literal": "光鸭分享提取码错误或缺失",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/GuangYa.swift",
+    "literal": "分享  个文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/GuangYa.swift",
+    "literal": "秒传成功",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/GuangYa.swift",
+    "literal": "该光鸭分享需要登录并转存后才能下载",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/ILanzou.swift",
+    "literal": "七牛上传失败：",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/ILanzou.swift",
+    "literal": "蓝奏云优享版分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/ILanzou.swift",
+    "literal": "蓝奏优享用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": " - 蓝奏云",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "#\"(?:文件大小|大小)\\s*[:：]\\s*(?:<[^>]+>\\s*)*([\\d.]+\\s*[KMGT]?)\"#",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "不存在",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "删除",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "取消",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "密码",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "密码不正确",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "提取码",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "文件取消分享了",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "文件已取消",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "次数",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "稍后",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "蓝奏云",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "蓝奏分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "请求过于频繁",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "请输入密码",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "过期",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "频繁",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Lanzou.swift",
+    "literal": "验证并下载",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/OneDrive.swift",
+    "literal": "OneDrive 分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/OneDrive.swift",
+    "literal": "密码",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/OneDriveGraph.swift",
+    "literal": "OneDrive 用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Pan115.swift",
+    "literal": "115 登录已过期，请到「我的」页重新登录",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Pan115.swift",
+    "literal": "115 网盘分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Pan115.swift",
+    "literal": "115 网盘用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Pan115.swift",
+    "literal": "Cloudn临时转存",
+    "reason": "Existing transfer source, persisted file name, or local/remote path."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Pan115.swift",
+    "literal": "上一次操作还没完成，请稍后重试",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Pan115.swift",
+    "literal": "分享链接不存在或已被删除",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Pan115.swift",
+    "literal": "创建临时目录失败",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Pan115.swift",
+    "literal": "访问码错误，请检查后重试",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Pan115.swift",
+    "literal": "该分享需要访问码，请填写后重试",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Pan123.swift",
+    "literal": "123 云盘分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Pan123.swift",
+    "literal": "123 云盘用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Pan123.swift",
+    "literal": "分享  个文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Pan123Offline.swift",
+    "literal": "离线任务",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/PasswordLogin.swift",
+    "literal": "密码",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/PasswordLogin.swift",
+    "literal": "账号",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/PasswordLogin.swift",
+    "literal": "频繁",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/PikPak.swift",
+    "literal": "PikPak 分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/PikPak.swift",
+    "literal": "PikPak 用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/PikPak.swift",
+    "literal": "邮箱 / 手机号（带区号，如 +86）",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/PikPakDrive.swift",
+    "literal": "离线任务",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkFamily.swift",
+    "literal": "Cloudn临时转存",
+    "reason": "Existing transfer source, persisted file name, or local/remote path."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkFamily.swift",
+    "literal": "分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkFamily.swift",
+    "literal": "分享  个文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkFamily.swift",
+    "literal": "分享已失效或提取码有误，请重新解析",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkFamily.swift",
+    "literal": "分享文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkFamily.swift",
+    "literal": "文件令牌已过期，请重新解析分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkFamily.swift",
+    "literal": "用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkFamily.swift",
+    "literal": "登录态已失效，请到「我的」页重新登录",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkFamily.swift",
+    "literal": "获取下载链接失败",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkFamily.swift",
+    "literal": "该分享需要登录后才能下载",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkFamily.swift",
+    "literal": "该文件超出游客可下载的大小上限（夸克约 50MB），请先登录夸克网盘",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkFamily.swift",
+    "literal": "该文件超出游客可下载的大小上限，请先登录",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkKouling.swift",
+    "literal": "#\"夸克|UC\\s*(?:浏览器|网盘|APP)|/~[A-Za-z0-9]+~:/\"#",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkKouling.swift",
+    "literal": "星海",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/QuarkOffline.swift",
+    "literal": "离线任务",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/ShareLinkParser.swift",
+    "literal": "#\"(?:提取码|访问码|密码|pwd)\\s*[：:]\\s*([A-Za-z0-9]{3,8})\"#",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Xunlei.swift",
+    "literal": "Cloudn临时转存",
+    "reason": "Existing transfer source, persisted file name, or local/remote path."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Xunlei.swift",
+    "literal": "分享  个文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Xunlei.swift",
+    "literal": "分享文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Xunlei.swift",
+    "literal": "迅雷网盘分享",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Xunlei.swift",
+    "literal": "迅雷请求失败（HTTP ）",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/Xunlei.swift",
+    "literal": "验证码",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/XunleiOffline.swift",
+    "literal": "离线任务",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Share/XunleiOffline.swift",
+    "literal": "迅雷响应解析失败（HTTP 2",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Support/Secp256k1.swift",
+    "literal": "BigUInt 减法结果为负",
+    "reason": "Existing integration, diagnostic or data value. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/BilibiliCollections.swift",
+    "literal": "合集",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/BilibiliCollections.swift",
+    "literal": "合集「」",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/BilibiliCollections.swift",
+    "literal": "自动",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/BilibiliParser.swift",
+    "literal": "B站用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/BilibiliParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/BilibiliParser.swift",
+    "literal": "实况",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/BilibiliParser.swift",
+    "literal": "杜比视界",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/BilibiliParser.swift",
+    "literal": "画质 ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/BlueskyParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/BlueskyParser.swift",
+    "literal": "原始文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/CoolapkParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DailymotionParser.swift",
+    "literal": "视频不可用（）",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DoubanParser.swift",
+    "literal": "动图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DoubanParser.swift",
+    "literal": "大图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DoubanParser.swift",
+    "literal": "获取豆瓣话题失败（HTTP ）",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DoubanParser.swift",
+    "literal": "获取豆瓣话题失败：",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DoubanParser.swift",
+    "literal": "豆瓣：",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinParser.swift",
+    "literal": "#\"\"\"\n    (function () {\n      try {\n        var raw = window.__cloudnAwemeDetail || '';\n        var d = null;\n        if (raw) { try { var root = JSON.parse(raw); d = root.aweme_detail || (root.data && root.data.aweme_detail) || null; } catch (e) {} }\n        // 没钩到接口时，试页面内嵌的 RENDER_DATA（URL 编码的 JSON），找带 images 的作品对象\n        function findAweme(n, depth) {\n          if (!n || typeof n !== 'object' || depth > 8) return null;\n          if (!Array.isArray(n) && Array.isArray(n.images) && n.images.length && (n.awemeId || n.aweme_id || n.desc !== undefined)) return n;\n          var list = Array.isArray(n) ? n : Object.keys(n).map(function (k) { return n[k]; });\n          for (var i = 0; i < list.length; i++) { var r = findAweme(list[i], depth + 1); if (r) return r; }\n          return null;\n        }\n        if (!d) {\n          try {\n            var rd = document.getElementById('RENDER_DATA');\n            if (rd && rd.textContent) d = findAweme(JSON.parse(decodeURIComponent(rd.textContent)), 0);\n          } catch (e) {}\n        }\n        function firstUrl(n) { if (!n) return ''; var l = n.url_list || n.urlList; return (l && l.length) ? String(l[0] || '') : ''; }\n        // 实况图的视频：字段名各版本不一（video.play_addr / playAddr / bit_rate…），在这张图的数据里找第一个视频地址\n        function isVideoUrl(u) { return /^https?:/.test(u) && /douyinvod|aweme\\/v1\\/play|video_id=|mime_type=video|\\.mp4/.test(u) && !/\\.(jpe?g|png|webp|heic|image)/.test(u.split('?')[0]); }\n        function liveVideo(n, depth) {\n          depth = depth || 0;\n          if (n === null || n === undefined || depth > 6) return '';\n          if (typeof n === 'string') return isVideoUrl(n) ? n : '';\n          if (typeof n !== 'object') return '';\n          var keys = Array.isArray(n) ? null : Object.keys(n);\n          if (keys) { keys.sort(function (a, b) { return (b === 'video' ? 1 : 0) - (a === 'video' ? 1 : 0); }); }\n          var list = keys ? keys.map(function (k) { return n[k]; }) : n;\n          for (var i = 0; i < list.length; i++) { var r = liveVideo(list[i], depth + 1); if (r) return r; }\n          return '';\n        }\n        var v = (d && d.video) || null, video = '';\n        if (v) {\n          video = firstUrl(v.play_addr) || firstUrl(v.playAddr) || firstUrl(v.play_addr_h264);\n          if (!video && v.bit_rate) { for (var i = 0; i < v.bit_rate.length; i++) { var c = firstUrl(v.bit_rate[i].play_addr); if (c) { video = c; break; } } }\n          video = video.replace('/playwm/', '/play/');\n        }\n        var images = [], lives = [];\n        var src = (d && (d.images || (d.image_post_info && d.image_post_info.images))) || null;\n        if (src) { for (var j = 0; j < src.length; j++) { var it = src[j]; var u = firstUrl(it) || firstUrl(it.display_image) || firstUrl(it.owner_watermark_image); if (u) {\n          images.push(u);\n          lives.push(liveVideo(it).replace('/playwm/', '/play/'));\n        } } }\n        var domImages = [];\n        var all = document.querySelectorAll('img');\n        for (var k = 0; k < all.length; k++) {\n          var s = all[k].src || '';\n          if (s.indexOf('douyinpic') < 0 || s.indexOf('WEBPC_RELATED') >= 0) continue;\n          if ((s.indexOf('tplv-dy-aweme-images') >= 0 || s.indexOf('PackSourceEnum_AWEME_DETAIL') >= 0) && domImages.indexOf(s) < 0) domImages.push(s);\n        }\n        var title = (d && d.desc) || '';\n        if (!title) { var t = document.title || ''; var p = t.lastIndexOf(' - 抖音'); title = p > 0 ? t.substring(0, p) : t; }\n        return JSON.stringify({\n          title: title, author: (d && d.author && (d.author.nickname || d.author.unique_id)) || '',\n          authorID: (d && d.author && (d.author.unique_id || d.author.short_id || d.author.uniqueId || d.author.shortId)) || '',\n          createTime: (d && (d.create_time || d.createTime)) || 0,\n          video: video, images: images, lives: lives, domImages: domImages,\n          cover: (v && (firstUrl(v.cover) || firstUrl(v.origin_cover))) || '',\n          bitRates: (v && (v.bit_rate || v.bitRate)) || [],\n          uri: (v && ((v.play_addr && v.play_addr.uri) || v.vid || (v.download_addr && v.download_addr.uri))) || '',\n          needCookie: !!(v && v.is_need_set_cookie)\n        });\n      } catch (e) { return JSON.stringify({ error: 'js: ' + e }); }\n    })()\n    \"\"\"#",
+    "reason": "Embedded web integration or diagnostic script, interpreted by the web view."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinParser.swift",
+    "literal": "原画",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinParser.swift",
+    "literal": "实况",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinParser.swift",
+    "literal": "最高画质",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinParser.swift",
+    "literal": "默认",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinProfile.swift",
+    "literal": " - 抖音",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinProfile.swift",
+    "literal": " 的作品",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinProfile.swift",
+    "literal": "图文 ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinProfile.swift",
+    "literal": "抖音",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinProfile.swift",
+    "literal": "抖音用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinProfile.swift",
+    "literal": "抖音用户的作品",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinProfile.swift",
+    "literal": "的抖音",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/DouyinProfile.swift",
+    "literal": "视频 ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/HuoshanParser.swift",
+    "literal": "火山视频 ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/KuaishouParser.swift",
+    "literal": "默认",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/KuaishouProfile.swift",
+    "literal": " 的作品",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/KuaishouProfile.swift",
+    "literal": "作品 ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/KuaishouProfile.swift",
+    "literal": "快手用户的作品",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/LishipinParser.swift",
+    "literal": "原画",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/LishipinParser.swift",
+    "literal": "标清",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/LishipinParser.swift",
+    "literal": "标清 FLV",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/LishipinParser.swift",
+    "literal": "梨视频 ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/LishipinParser.swift",
+    "literal": "流畅",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/LishipinParser.swift",
+    "literal": "流畅 FLV",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/LishipinParser.swift",
+    "literal": "高清",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/LishipinParser.swift",
+    "literal": "高清 FLV",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/LvzhouParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/MediumParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/MeipaiParser.swift",
+    "literal": "直播回放",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/OverseasAccount.swift",
+    "literal": " 与 ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/OverseasAccount.swift",
+    "literal": " 用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/PinterestParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/PipigaoxiaoParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/PixivParser.swift",
+    "literal": "Pixiv 用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/PixivParser.swift",
+    "literal": "削除",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/PixivParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/RedditParser.swift",
+    "literal": "Reddit 视频 ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/SoundCloudParser.swift",
+    "literal": "SoundCloud 歌单 ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/TiebaParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/TikTokParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ToutiaoParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ToutiaoParser.swift",
+    "literal": "图文",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/TwitchParser.swift",
+    "literal": "源画质（HLS）",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/TwitterParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/TwitterParser.swift",
+    "literal": "封面",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/TwitterParser.swift",
+    "literal": "，请先到「我的」页登录 ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/VimeoParser.swift",
+    "literal": "源文件",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WeiboParser.swift",
+    "literal": "动图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WeiboParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WeiboParser.swift",
+    "literal": "实况",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WeiboParser.swift",
+    "literal": "标清",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WeiboParser.swift",
+    "literal": "高清",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WeixinParser.swift",
+    "literal": "内容已删除",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WeixinParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WeixinParser.swift",
+    "literal": "此内容因违规无法查看",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WeixinParser.swift",
+    "literal": "此内容被投诉且经审核涉嫌侵权",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WeixinParser.swift",
+    "literal": "环境异常",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WeixinParser.swift",
+    "literal": "该公众号已迁移",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WeixinParser.swift",
+    "literal": "该内容已被发布者删除",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WxChannelsParser.swift",
+    "literal": "微信视频号_",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WxChannelsParser.swift",
+    "literal": "腾讯元宝用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WxChannelsParser.swift",
+    "literal": "腾讯元宝用户 · ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WxChannelsParser.swift",
+    "literal": "腾讯元宝登录已失效：请到「我的」页重新登录腾讯元宝",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WxChannelsParser.swift",
+    "literal": "解析视频号需要登录腾讯元宝：请先到「我的」页登录腾讯元宝",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/WxChannelsParser.swift",
+    "literal": "默认",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/XiaoheiheParser.swift",
+    "literal": " - 小黑盒",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/XiaoheiheParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/XiaohongshuParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/XiaohongshuParser.swift",
+    "literal": "实况",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/XiaohongshuParser.swift",
+    "literal": "小红书用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/YouTubeCollections.swift",
+    "literal": "YouTube 播放列表 ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/YouTubeCollections.swift",
+    "literal": "自动",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/YouTubeParser.swift",
+    "literal": "仅音频",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "原图",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "最高清晰度",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "查看知乎原文",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "标清",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "流畅",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "知乎专栏文章",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "知乎回答",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "知乎想法",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "知乎用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "知乎问题回答列表",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "知乎需要登录：请先到「我的」页登录知乎",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "超清",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "这条内容没有可下载的图片或视频",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/Parsers/ZhihuParser.swift",
+    "literal": "高清",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/VideoParseService.swift",
+    "literal": "%.1f 秒",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/VideoParseService.swift",
+    "literal": "139 网盘用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/VideoParseService.swift",
+    "literal": "光鸭云盘用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/VideoParseService.swift",
+    "literal": "共 ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/VideoParseService.swift",
+    "literal": "展开短链",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/VideoParseService.swift",
+    "literal": "拆分清晰度",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/VideoParseService.swift",
+    "literal": "蓝奏云用户 ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/VideoParseService.swift",
+    "literal": "解析",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/VideoParseService.swift",
+    "literal": "解析：",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/VideoParseService.swift",
+    "literal": "迅雷用户 · ",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  },
+  {
+    "file": "CloudnKit/Sources/CloudnKit/Video/VideoParseService.swift",
+    "literal": "迅雷网盘用户",
+    "reason": "Upstream protocol/content token, generated or remote metadata, or diagnostic text. Review before translating."
+  }
+]

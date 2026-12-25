@@ -1,0 +1,53 @@
+name: Propose an upstream sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Localization branch to merge into
+        default: localization/en-zh-Hans
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    if: github.repository != 'mengangs/Cloudn'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.base }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r scripts/localization-requirements.txt
+      - name: Check the latest upstream release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ inputs.base }}
+        run: |
+          git check-ref-format --branch "$BASE"
+          tag=$(gh api repos/mengangs/Cloudn/releases/latest --jq .tag_name)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git fetch --no-tags https://github.com/mengangs/Cloudn.git "refs/tags/$tag:refs/tags/upstream/$tag"
+          if git merge-base --is-ancestor "refs/tags/upstream/$tag" HEAD; then
+            printf '%s is already included in %s\n' "$tag" "$BASE"
+            exit 0
+          fi
+          branch="sync/upstream-$tag"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            printf '%s already exists. Review the existing proposal.\n' "$branch"
+            exit 0
+          fi
+          git switch -c "$branch"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git merge --no-ff --no-edit "refs/tags/upstream/$tag"
+          python3 scripts/validate-localizations.py
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --base "$BASE" --head "$branch" --title "Sync Cloudn upstream $tag" \
+            --body "Proposes upstream $tag. Review translations and run the iOS build before merging."
