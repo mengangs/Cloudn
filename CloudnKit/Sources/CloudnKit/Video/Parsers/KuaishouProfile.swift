@@ -47,9 +47,9 @@ extension KuaishouParser {
         }
         guard !posts.entries.isEmpty else {
             if extractor == nil {
-                throw VideoParseError(.unsupported, "快手主页接口要求验证，当前环境没有可用的网页内核来加载作品列表")
+                throw VideoParseError(.unsupported, coreMessage("快手主页接口要求验证，当前环境没有可用的网页内核来加载作品列表"))
             }
-            throw VideoParseError(.blocked, "没有取到该快手用户的作品（主页可能不公开、没有作品，或快手要求验证），请稍后重试")
+            throw VideoParseError(.blocked, coreMessage("没有取到该快手用户的作品（主页可能不公开、没有作品，或快手要求验证），请稍后重试"))
         }
         let title = posts.author.isEmpty ? "快手用户的作品" : "\(posts.author) 的作品"
         CollectionProgress.report(fetched: posts.entries.count)
@@ -57,9 +57,9 @@ extension KuaishouParser {
         if CollectionProgress.isStopRequested && posts.hasMore {
             notice = ProfileCollectionJS.stoppedNotice(posts.entries.count)
         } else if posts.entries.count >= ProfileCollectionJS.maxItems {
-            notice = "作品较多，只列出了前 \(posts.entries.count) 个"
+            notice = coreText("作品较多，只列出了前 %1$@ 个", "\(posts.entries.count)")
         } else if posts.hasMore {
-            notice = "只加载到前 \(posts.entries.count) 个作品（快手要求验证或加载超时），可稍后重试"
+            notice = coreText("只加载到前 %1$@ 个作品（快手要求验证或加载超时），可稍后重试", "\(posts.entries.count)")
         }
         return VideoParseResult(platform: platform, title: title, author: posts.author, cover: posts.entries.first?.cover ?? "",
                                 url: pageURL, notice: notice, entries: posts.entries)

@@ -60,7 +60,7 @@ struct DouyinParser: VideoParser {
                 }
                 if webFailed, let shareOutcome { return try shareOutcome.get() }
             }
-            throw VideoParseError(.unknown, "抖音解析失败")
+            throw VideoParseError(.unknown, coreMessage("抖音解析失败"))
         }
     }
 
@@ -101,14 +101,14 @@ struct DouyinParser: VideoParser {
     private func parseSSR(_ link: DetectedVideoLink, type: String) async throws -> VideoParseResult {
         let html = try await VideoHTTP.getText("https://www.iesdouyin.com/share/\(type)/\(link.id)/",
                                                headers: ["User-Agent": VideoHTTP.uaIPhone, "Referer": "https://www.iesdouyin.com/"],
-                                               what: "抖音分享页")
+                                               what: coreText("抖音分享页"))
         guard let routerText = VideoHTTP.extractInlineJSON(html, key: "window._ROUTER_DATA"), let router = JSON(text: routerText) else {
-            throw VideoParseError(.blocked, "抖音拦截了本次请求（需要网页验证），请稍后重试")
+            throw VideoParseError(.blocked, coreMessage("抖音拦截了本次请求（需要网页验证），请稍后重试"))
         }
         let loader = router["loaderData"]
         let page = loader["video_(id)/page"].isObject ? loader["video_(id)/page"] : loader["note_(id)/page"]
         let item = page.object("videoInfoRes", "video_info_res").arrayValue("item_list", "itemList").first ?? JSON(nil)
-        guard item.isObject else { throw VideoParseError(.notFound, "抖音没有返回该作品的数据（可能已删除或被风控）") }
+        guard item.isObject else { throw VideoParseError(.notFound, coreMessage("抖音没有返回该作品的数据（可能已删除或被风控）")) }
         let title = item["desc"].string
         let base = FileNames.base(title, fallback: "douyin_\(link.id)")
         var medias: [VideoMedia] = []

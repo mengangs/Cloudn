@@ -84,7 +84,7 @@ public final class Pan115Resolver: ShareResolver, @unchecked Sendable {
 
     public func downloadLink(_ session: ShareSession, file: ShareFile) async throws -> DownloadLink {
         let (code, uid) = Self.decodeToken(session.stoken)
-        guard !uid.isEmpty else { throw CloudnError("缺少分享者标识，请重新解析分享链接") }
+        guard !uid.isEmpty else { throw CloudnError(coreMessage("缺少分享者标识，请重新解析分享链接")) }
         let cookie = await loginCookie()
         await refreshClientVersion()
         do {
@@ -93,7 +93,7 @@ public final class Pan115Resolver: ShareResolver, @unchecked Sendable {
             // 网页端对大文件拒发直链；已登录则走「转存 + 电脑端接口」
             guard let cookie else {
                 if let e = error as? CloudnError, e.code == 50029 || e.code == 50028 {
-                    throw CloudnError("该文件较大，115 只向客户端下发直链：请到「我的」页登录 115 网盘后重试", code: e.code)
+                    throw CloudnError(coreMessage("该文件较大，115 只向客户端下发直链：请到「我的」页登录 115 网盘后重试"), code: e.code)
                 }
                 throw error
             }
@@ -122,7 +122,7 @@ public final class Pan115Resolver: ShareResolver, @unchecked Sendable {
         let url = apiBase + "/share/snap?share_code=\(shareCode.formEncoded)&receive_code=\(code.formEncoded)" +
             "&offset=\(offset)&limit=\(Self.pageLimit)&asc=0&cid=\(cid.formEncoded)&format=json"
         let json = try await get(url, cookie: cookie, referer: Self.shareReferer(shareCode, code))
-        try Self.check(json, fallback: "获取分享列表失败")
+        try Self.check(json, fallback: coreText("获取分享列表失败"))
         return json["data"]
     }
 
@@ -132,11 +132,11 @@ public final class Pan115Resolver: ShareResolver, @unchecked Sendable {
         if !code.isEmpty { url += "&receive_code=\(code.formEncoded)" }
         let ua = await clientUA()
         let r = try await client.send(.get(url, headers: headers(cookie: cookie, referer: Self.shareReferer(shareCode, code), ua: ua)))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
-        try Self.check(json, fallback: "获取下载链接失败")
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
+        try Self.check(json, fallback: coreText("获取下载链接失败"))
         let data = json["data"]
         let link = data["file_url_302"].string.nilIfBlank ?? data["file_url"].string.nilIfBlank ?? data["url"]["url"].string
-        guard !link.isEmpty else { throw CloudnError("115 未返回下载链接") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("115 未返回下载链接")) }
         return DownloadLink(fileName: file.name, url: link, size: Int64(data["fs"].string) ?? file.size,
                             headers: downloadHeaders(login: cookie, cdn: Self.cdnCookie(r.header("Set-Cookie")), ua: ua))
     }
@@ -155,14 +155,14 @@ public final class Pan115Resolver: ShareResolver, @unchecked Sendable {
         do {
             let json = try await post(apiBase + "/share/receive", [("share_code", shareCode), ("receive_code", code), ("file_id", file.fid), ("cid", sub)],
                                       cookie: cookie)
-            try Self.check(json, fallback: "转存失败")
+            try Self.check(json, fallback: coreText("转存失败"))
             // receive 不回传新文件 id：列目标目录按文件名认领
             var saved: ShareFile?
             for attempt in 0..<6 where saved == nil {
                 if attempt > 0 { try await Task.sleep(nanoseconds: 500_000_000) }
                 saved = (try? await listPersonal(cid: sub, cookie: cookie))?.first { !$0.isDirectory && Self.matches($0.name, file.name) }
             }
-            guard let saved, !saved.token.isEmpty else { throw CloudnError("分享文件转存后未找到，请稍后重试") }
+            guard let saved, !saved.token.isEmpty else { throw CloudnError(coreMessage("分享文件转存后未找到，请稍后重试")) }
             let link = try await appDownloadLink(pickCode: saved.token, cookie: cookie)
             return DownloadLink(fileName: file.name, url: link.url, size: link.size > 0 ? link.size : file.size,
                                 headers: link.headers, cleanupToken: cleanupToken)
@@ -190,7 +190,7 @@ public final class Pan115Resolver: ShareResolver, @unchecked Sendable {
         let url = apiBase + "/files?aid=1&cid=\(cid.formEncoded)&o=user_ptime&asc=0&offset=\(offset)&show_dir=1&limit=\(Self.pageLimit)" +
             "&snap=0&natsort=1&record_open_time=1&count_folders=1&format=json"
         let json = try await get(url, cookie: cookie)
-        try Self.check(json, fallback: "获取文件列表失败")
+        try Self.check(json, fallback: coreText("获取文件列表失败"))
         let items = json["data"].array
         return (Self.parsePersonalFiles(items), items.count, json["count"].int)
     }
@@ -203,7 +203,7 @@ public final class Pan115Resolver: ShareResolver, @unchecked Sendable {
             let url = apiBase + "/files?aid=1&cid=\(cid.formEncoded)&o=file_name&asc=1&offset=\(offset)&show_dir=1&limit=\(Self.pageLimit)" +
                 "&snap=0&natsort=1&count_folders=1&format=json"
             let json = try await get(url, cookie: cookie)
-            try Self.check(json, fallback: "获取文件夹失败")
+            try Self.check(json, fallback: coreText("获取文件夹失败"))
             let items = json["data"].array
             let folders = items.filter { $0["fid"].string.isEmpty && !$0["cid"].string.isEmpty }
             all += folders.map { ShareFile(fid: $0["cid"].string, name: $0["n"].string, size: 0, isDirectory: true, parentId: cid) }
@@ -229,14 +229,14 @@ public final class Pan115Resolver: ShareResolver, @unchecked Sendable {
         let url = "https://proapi.115.com/app/chrome/downurl?t=\(Int64(Date().timeIntervalSince1970))"
         let r = try await client.send(.postForm(url, [("data", Pan115Crypto.encode(payload, key: key))],
                                                 headers: headers(cookie: cookie, referer: Self.referer, ua: ua)))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
-        try Self.check(json, fallback: "获取下载链接失败")
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
+        try Self.check(json, fallback: coreText("获取下载链接失败"))
         guard let plain = Pan115Crypto.decode(json["data"].string, key: key), let decoded = JSON(text: plain),
               let info = decoded.keys.map({ decoded[$0] }).first(where: { $0["url"].isObject }) else {
-            throw CloudnError("115 电脑端接口未返回下载链接")
+            throw CloudnError(coreMessage("115 电脑端接口未返回下载链接"))
         }
         let link = info["url"]["url"].string
-        guard !link.isEmpty else { throw CloudnError("115 电脑端接口未返回下载链接") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("115 电脑端接口未返回下载链接")) }
         return DownloadLink(fileName: info["file_name"].string, url: link, size: info["file_size"].int64,
                             headers: downloadHeaders(login: cookie, cdn: Self.cdnCookie(r.header("Set-Cookie")), ua: ua))
     }
@@ -273,13 +273,13 @@ public final class Pan115Resolver: ShareResolver, @unchecked Sendable {
 
     private func get(_ url: String, cookie: String, referer: String = Pan115Resolver.referer) async throws -> JSON {
         let r = try await client.send(.get(url, headers: headers(cookie: cookie, referer: referer)))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
         return json
     }
 
     private func post(_ url: String, _ fields: [(String, String)], cookie: String) async throws -> JSON {
         let r = try await client.send(.postForm(url, fields, headers: headers(cookie: cookie, referer: Self.referer)))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
         return json
     }
 
@@ -467,7 +467,7 @@ extension Pan115Resolver: ShareSaver {
             let json = try await post(apiBase + "/share/receive",
                                       [("share_code", session.shareId), ("receive_code", code), ("file_id", ids), ("cid", folderId)],
                                       cookie: cookie)
-            try Self.check(json, fallback: "转存失败")
+            try Self.check(json, fallback: coreText("转存失败"))
         }
     }
 }
@@ -494,9 +494,9 @@ extension Pan115Resolver: DriveManager {
 
     /// 先走电脑端加密接口（网页端对大文件一律 50028），失败再退回网页端 files/download
     public func driveDownloadLink(_ file: ShareFile) async throws -> DownloadLink {
-        guard !file.isDirectory else { throw CloudnError("文件夹不能直接下载") }
+        guard !file.isDirectory else { throw CloudnError(coreMessage("文件夹不能直接下载")) }
         let cookie = try await driveCookie()
-        guard !file.token.isEmpty else { throw CloudnError("缺少 pickcode，无法获取下载链接") }
+        guard !file.token.isEmpty else { throw CloudnError(coreMessage("缺少 pickcode，无法获取下载链接")) }
         await refreshClientVersion()
         if let link = try? await appDownloadLink(pickCode: file.token, cookie: cookie) {
             return DownloadLink(fileName: file.name, url: link.url, size: link.size > 0 ? link.size : file.size, headers: link.headers)
@@ -506,14 +506,14 @@ extension Pan115Resolver: DriveManager {
 
     public func createFolder(_ name: String, in parentId: String) async throws {
         let cookie = try await driveCookie()
-        _ = try await createDir(name, parent: parentId.nilIfBlank ?? "0", cookie: cookie, fallback: "新建文件夹失败")
+        _ = try await createDir(name, parent: parentId.nilIfBlank ?? "0", cookie: cookie, fallback: coreText("新建文件夹失败"))
     }
 
     /// POST /files/batch_rename
     public func rename(_ file: ShareFile, to name: String) async throws {
         let cookie = try await driveCookie()
         let json = try await post(apiBase + "/files/batch_rename", Self.renameFields(id: file.fid, name: name), cookie: cookie)
-        try Self.check(json, fallback: "重命名失败")
+        try Self.check(json, fallback: coreText("重命名失败"))
     }
 
     /// POST /files/move（异步：响应含 move_proid 时轮询 files/move_progress）
@@ -522,7 +522,7 @@ extension Pan115Resolver: DriveManager {
         guard !ids.isEmpty else { return }
         let cookie = try await driveCookie()
         let json = try await post(apiBase + "/files/move", Self.moveFields(ids: ids, to: folderId), cookie: cookie)
-        try Self.check(json, fallback: "移动失败")
+        try Self.check(json, fallback: coreText("移动失败"))
         let moveId = json["move_proid"].string.nilIfBlank ?? json["data"]["move_proid"].string
         guard !moveId.isEmpty else { return }
         for _ in 0..<20 {
@@ -542,7 +542,7 @@ extension Pan115Resolver: DriveManager {
             let fields = Self.deleteFields(ids: items.map(\.fid), pid: pid)
             var json = try await post(apiBase + "/rb/delete", fields, cookie: cookie)
             if Self.errorNo(json) == 800007 { json = try await post(apiBase + "/rb/delete", fields, cookie: cookie) }
-            try Self.check(json, fallback: "删除失败")
+            try Self.check(json, fallback: coreText("删除失败"))
         }
     }
 
@@ -552,17 +552,17 @@ extension Pan115Resolver: DriveManager {
     public func createShare(_ files: [ShareFile], expiry: ShareExpiry) async throws -> DriveShareLink {
         try expiry.require(in: shareExpiryOptions)
         let cookie = try await driveCookie()
-        guard let userId = Self.userId(fromCookie: cookie) else { throw CloudnError("登录态缺少用户标识，请重新登录 115 网盘") }
+        guard let userId = Self.userId(fromCookie: cookie) else { throw CloudnError(coreMessage("登录态缺少用户标识，请重新登录 115 网盘")) }
         let ids = files.map(\.fid).filter { !$0.isEmpty }
-        guard !ids.isEmpty else { throw CloudnError("请选择要分享的文件") }
+        guard !ids.isEmpty else { throw CloudnError(coreMessage("请选择要分享的文件")) }
         if !(await state.markProtocolAllowed()) {
             _ = try? await post(apiBase + "/user/allow_protocol", [("action", "pubshare")], cookie: cookie)
         }
         let idText = ids.joined(separator: ",")
         _ = try? await post(apiBase + "/share/send", [("user_id", userId), ("file_ids", idText), ("ignore_warn", "0")], cookie: cookie)
         let json = try await post(apiBase + "/share/send", [("user_id", userId), ("file_ids", idText), ("ignore_warn", "1")], cookie: cookie)
-        try Self.check(json, fallback: "创建分享失败")
-        guard let link = Self.parseShareLink(json) else { throw CloudnError("创建分享失败：响应缺少分享编号") }
+        try Self.check(json, fallback: coreText("创建分享失败"))
+        guard let link = Self.parseShareLink(json) else { throw CloudnError(coreMessage("创建分享失败：响应缺少分享编号")) }
         // 有效期改失败不影响已建好的分享（按服务端默认档位）
         _ = try? await post(apiBase + "/share/updateshare", [("share_code", link.code), ("share_duration", Self.shareDuration(expiry))], cookie: cookie)
         return link.link
@@ -585,11 +585,11 @@ extension Pan115Resolver: DriveManager {
         let ua = await clientUA()
         let url = apiBase + "/files/download?pickcode=\(file.token.formEncoded)"
         let r = try await client.send(.get(url, headers: headers(cookie: cookie, referer: Self.referer, ua: ua)))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
-        try Self.check(json, fallback: "获取下载链接失败")
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
+        try Self.check(json, fallback: coreText("获取下载链接失败"))
         let data = json["data"]
         let link = data["file_url"].string
-        guard !link.isEmpty else { throw CloudnError("115 未返回下载链接") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("115 未返回下载链接")) }
         let size = data["file_size"].int64
         return DownloadLink(fileName: file.name, url: link, size: size > 0 ? size : file.size,
                             headers: downloadHeaders(login: cookie, cdn: Self.cdnCookie(r.header("Set-Cookie")), ua: ua))
@@ -675,7 +675,7 @@ extension Pan115Resolver: DriveUploader {
         let ua = "Mozilla/5.0 115Browser/\(version)"
         let account = try await uploadAccount(cookie: cookie, ua: ua)
         if account.sizeLimit > 0 && size > account.sizeLimit {
-            throw CloudnError("文件超过 115 单文件上传上限（\(Self.sizeText(account.sizeLimit))）")
+            throw CloudnError(coreMessage("文件超过 115 单文件上传上限（%1$@）", "\(Self.sizeText(account.sizeLimit))"))
         }
 
         let target = "U_1_" + (folderId.nilIfBlank ?? "0")
@@ -693,19 +693,19 @@ extension Pan115Resolver: DriveUploader {
             }
             // 服务端抽查文件中的一段：回传该区间的 SHA-1，换新的 t / token / k_ec 立即重发
             guard let range = Self.parseSignCheck(result.signCheck), !result.signKey.isEmpty else {
-                throw CloudnError("115 上传校验参数异常（\(result.signCheck)）")
+                throw CloudnError(coreMessage("115 上传校验参数异常（%1$@）", "\(result.signCheck)"))
             }
             signKey = result.signKey
             signVal = try Self.rangeSHA1(file, start: range.start, end: range.end)
         }
-        guard let ticket = accepted else { throw CloudnError("115 上传校验未通过，请稍后重试") }
+        guard let ticket = accepted else { throw CloudnError(coreMessage("115 上传校验未通过，请稍后重试")) }
         // 秒传：网盘里已有同样的文件
         if ticket.status == 2 {
             progress(.finishing, 1)
             return
         }
         guard ticket.status == 1, !ticket.bucket.isEmpty, !ticket.object.isEmpty else {
-            throw CloudnError(ticket.statusMessage.nilIfBlank ?? "115 上传初始化失败（status \(ticket.status)）")
+            throw CloudnError(ticket.statusMessage.nilIfBlank ?? coreText("115 上传初始化失败（status %1$@）", "\(ticket.status)"))
         }
 
         var signer = try await ossSigner(cookie: cookie, ua: ua)
@@ -721,7 +721,7 @@ extension Pan115Resolver: DriveUploader {
                 progress(.uploading, size > 0 ? Double(done) / Double(size) : 1)
             }
             progress(.finishing, 0)
-            try Self.checkOSSCallback(status: r.status, body: r.body, fallback: "上传失败")
+            try Self.checkOSSCallback(status: r.status, body: r.body, fallback: coreText("上传失败"))
             progress(.finishing, 1)
             return
         }
@@ -732,7 +732,7 @@ extension Pan115Resolver: DriveUploader {
                                                                contentType: "application/octet-stream"),
                                                body: .data(Data()))
         guard initiate.isSuccess, let uploadId = UploadUtil.xmlValue("UploadId", in: initiate.text), !uploadId.isEmpty else {
-            throw Self.ossError(status: initiate.status, body: initiate.body, fallback: "初始化分片上传失败")
+            throw Self.ossError(status: initiate.status, body: initiate.body, fallback: coreText("初始化分片上传失败"))
         }
         let parts = Self.uploadParts(size: size)
         var etags: [String] = []
@@ -758,7 +758,7 @@ extension Pan115Resolver: DriveUploader {
                     break
                 }
                 attempt += 1
-                guard attempt < 3 else { throw Self.ossError(status: r.status, body: r.body, fallback: "115 第 \(n) 片上传失败") }
+                guard attempt < 3 else { throw Self.ossError(status: r.status, body: r.body, fallback: coreText("115 第 %1$@ 片上传失败", "\(n)")) }
             }
             sent += part.length
         }
@@ -772,7 +772,7 @@ extension Pan115Resolver: DriveUploader {
                                                                query: [("uploadId", uploadId)], contentType: "application/xml",
                                                                extra: callback),
                                                body: .data(Data(xml.utf8)))
-        try Self.checkOSSCallback(status: complete.status, body: complete.body, fallback: "合并分片失败")
+        try Self.checkOSSCallback(status: complete.status, body: complete.body, fallback: coreText("合并分片失败"))
         progress(.finishing, 1)
     }
 
@@ -800,7 +800,7 @@ extension Pan115Resolver: DriveUploader {
         var h = headers(cookie: cookie, referer: Self.referer, ua: ua)
         h.append(("Content-Type", "application/x-www-form-urlencoded"))
         let r = try await client.send(HTTPRequest(url: Self.uploadInfoURL, method: "POST", headers: h, body: Data()))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
         return try Self.parseUploadInfo(json)
     }
 
@@ -815,14 +815,14 @@ extension Pan115Resolver: DriveUploader {
         var decoded: JSON?
         if let plain = EC115.decrypt([UInt8](r.body)) { decoded = JSON(data: Data(plain)) }
         if decoded?.isObject != true { decoded = r.json }
-        guard let json = decoded, json.isObject else { throw CloudnError("115 上传初始化响应解析失败（HTTP \(r.status)）") }
+        guard let json = decoded, json.isObject else { throw CloudnError(coreMessage("115 上传初始化响应解析失败（HTTP %1$@）", "\(r.status)")) }
         return try Self.parseInitUpload(json)
     }
 
     /// GET uplb.115.com/3.0/gettoken.php：OSS STS 临时凭证
     private func ossSigner(cookie: String, ua: String) async throws -> OSSSigner {
         let r = try await client.send(.get(Self.ossTokenURL, headers: headers(cookie: cookie, referer: Self.referer, ua: ua)))
-        guard let json = r.json, json.isObject else { throw CloudnError("获取 115 上传凭证失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("获取 115 上传凭证失败（HTTP %1$@）", "\(r.status)")) }
         return try Self.parseOSSToken(json)
     }
 
@@ -928,27 +928,27 @@ extension Pan115Resolver: DriveUploader {
     }
 
     static func parseUploadInfo(_ json: JSON) throws -> UploadAccount {
-        if json.has("state") { try check(json, fallback: "获取上传信息失败") }
+        if json.has("state") { try check(json, fallback: coreText("获取上传信息失败")) }
         if json.has("upload_allowed") && !json["upload_allowed"].bool {
-            throw CloudnError(json["upload_allowed_msg"].string.nilIfBlank ?? "当前账号暂不能上传文件")
+            throw CloudnError(json["upload_allowed_msg"].string.nilIfBlank ?? coreText("当前账号暂不能上传文件"))
         }
         let userId = json["user_id"].string
         let userKey = json["userkey"].string
-        guard !userId.isEmpty, userId != "0", !userKey.isEmpty else { throw CloudnError("获取上传信息失败，请重新登录 115 网盘") }
+        guard !userId.isEmpty, userId != "0", !userKey.isEmpty else { throw CloudnError(coreMessage("获取上传信息失败，请重新登录 115 网盘")) }
         return UploadAccount(userId: userId, userKey: userKey, sizeLimit: json["size_limit"].int64)
     }
 
     /// statuscode 0 / 701 为正常；status 1 / 2 / 7 之外视为失败
     static func parseInitUpload(_ json: JSON) throws -> InitUploadTicket {
-        if !json.has("status") && json.has("state") { try check(json, fallback: "上传初始化失败") }
+        if !json.has("status") && json.has("state") { try check(json, fallback: coreText("上传初始化失败")) }
         let code = json["statuscode"].int
         let message = json["statusmsg"].string
         guard code == 0 || code == 701 else {
-            throw CloudnError(message.nilIfBlank ?? "上传初始化失败（\(code)）", code: code)
+            throw CloudnError(message.nilIfBlank ?? coreText("上传初始化失败（%1$@）", "\(code)"), code: code)
         }
         let status = json["status"].int
         guard [1, 2, 7].contains(status) else {
-            throw CloudnError(message.nilIfBlank ?? "上传初始化失败（status \(status)）", code: code)
+            throw CloudnError(message.nilIfBlank ?? coreText("上传初始化失败（status %1$@）", "\(status)"), code: code)
         }
         let cb = json["callback"]
         return InitUploadTicket(status: status, statusMessage: message, pickCode: json["pickcode"].string,
@@ -974,7 +974,7 @@ extension Pan115Resolver: DriveUploader {
         let secret = json["AccessKeySecret"].string
         guard json["StatusCode"].string == "200", !id.isEmpty, !secret.isEmpty else {
             let status = json["StatusCode"].string
-            throw CloudnError("获取 115 上传凭证失败" + (status.isEmpty || status == "200" ? "" : "（\(status)）"))
+            throw CloudnError(coreText("获取 115 上传凭证失败") + (status.isEmpty || status == "200" ? "" : "（\(status)）"))
         }
         return OSSSigner(accessKeyId: id, accessKeySecret: secret, securityToken: json["SecurityToken"].string)
     }

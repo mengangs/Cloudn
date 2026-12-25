@@ -60,15 +60,15 @@ struct PlatformLayoutView: View {
                         .onMove { from, to in items.wrappedValue.move(fromOffsets: from, toOffset: to) }
                 } header: {
                     HStack {
-                        Text("已显示 \(items.wrappedValue.filter(pinned.contains).count) / \(items.wrappedValue.count)")
+                        Text(l10n("已显示 %1$@ / %2$@", "\(items.wrappedValue.filter(pinned.contains).count)", "\(items.wrappedValue.count)"))
                             .contentTransition(.numericText())
                         Spacer()
-                        Text("拖动右侧把手排序")
+                        Text(l10n("拖动右侧把手排序"))
                     }
                 } footer: {
                     Text(group == .drives
-                         ? "关掉的网盘不在「我的」页显示，登录状态保留，解析与下载照常。蓝奏云、蓝奏优享、光鸭的公开分享无需登录；其余网盘未登录也能浏览分享。"
-                         : "小红书、知乎需要登录；抖音登录后可获取主页全部作品；X、Instagram、TikTok、Reddit、Facebook 登录可选，登录后可解析受限内容；其余平台无需登录。")
+                         ? l10n("关掉的网盘不在「我的」页显示，登录状态保留，解析与下载照常。蓝奏云、蓝奏优享、光鸭的公开分享无需登录；其余网盘未登录也能浏览分享。")
+                         : l10n("小红书、知乎需要登录；抖音登录后可获取主页全部作品；X、Instagram、TikTok、Reddit、Facebook 登录可选，登录后可解析受限内容；其余平台无需登录。"))
                 }
                 .listRowBackground(Color.surface)
             }
@@ -76,29 +76,29 @@ struct PlatformLayoutView: View {
             .paperList()
             .animation(.snappy, value: group)
             .safeAreaInset(edge: .top, spacing: 0) {
-                Picker("类别", selection: $group) {
-                    ForEach(PlatformLayout.Group.allCases) { Text($0.rawValue).tag($0) }
+                Picker(l10n("类别"), selection: $group) {
+                    ForEach(PlatformLayout.Group.allCases) { Text(l10n($0.rawValue)).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .background(Color.paper)
             }
-            .navigationTitle("排序与显示")
+            .navigationTitle(l10n("排序与显示"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
-                        Button { setAll(true) } label: { Label("全部显示", systemImage: "eye") }
-                        Button { setLoggedInOnly() } label: { Label("只显示已登录", systemImage: "person.crop.circle.badge.checkmark") }
+                        Button { setAll(true) } label: { Label(l10n("全部显示"), systemImage: "eye") }
+                        Button { setLoggedInOnly() } label: { Label(l10n("只显示已登录"), systemImage: "person.crop.circle.badge.checkmark") }
                         Divider()
-                        Button { resetOrder() } label: { Label("恢复默认顺序", systemImage: "arrow.counterclockwise") }
+                        Button { resetOrder() } label: { Label(l10n("恢复默认顺序"), systemImage: "arrow.counterclockwise") }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
-                    .accessibilityLabel("更多")
+                    .accessibilityLabel(l10n("更多"))
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(l10n("完成")) { dismiss() } }
             }
             .sensoryFeedback(.selection, trigger: pinned)
             .onAppear(perform: load)
@@ -114,22 +114,22 @@ struct PlatformLayoutView: View {
         return HStack(spacing: 12) {
             PlatformTile(mark: .account(kind), size: 32, dimmed: !on)
             VStack(alignment: .leading, spacing: 2) {
-                Text(kind.displayName)
+                Text(kind.localizedName)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(on ? Color.ink : Color.ink2)
                 Group {
                     if let account {
-                        Text(app.accounts.isExpired(kind) ? "登录已失效" : "已登录 · \(account.nickname)")
+                        Text(app.accounts.isExpired(kind) ? l10n("登录已失效") : l10n("已登录 · %1$@", "\(account.nickname)"))
                             .foregroundStyle(app.accounts.isExpired(kind) ? Color.clayInk : Color.success)
                     } else {
-                        Text("未登录").foregroundStyle(Color.ink3)
+                        Text(l10n("未登录")).foregroundStyle(Color.ink3)
                     }
                 }
                 .font(.caption)
                 .lineLimit(1)
             }
             Spacer(minLength: 8)
-            Toggle("在「我的」页显示\(kind.displayName)", isOn: Binding(
+            Toggle(l10n("在「我的」页显示%1$@", "\(kind.localizedName)"), isOn: Binding(
                 get: { on },
                 set: { show in
                     withAnimation(.snappy) { if show { pinned.insert(kind) } else { pinned.remove(kind) } }

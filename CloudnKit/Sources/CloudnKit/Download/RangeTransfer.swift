@@ -178,7 +178,7 @@ struct RangeTransfer {
         }
         // 长度已知时校验写入总量，避免服务端提前断流留下残缺文件
         let total = progress.total
-        if total > 0, progress.received < total { throw TransferError("下载不完整，请重试") }
+        if total > 0, progress.received < total { throw TransferError(coreText("下载不完整，请重试")) }
     }
 
     /// 分段探测（Range: bytes=0-0）的响应 → (总长度, 是否支持分片)；nil 表示这次回应不可信，要不带 Range 再问一次。
@@ -357,7 +357,7 @@ struct RangeTransfer {
         while !progress.chunk(index).isDone {
             let before = progress.chunk(index).received
             try await fetchPart(index, source: source, scheduler: scheduler, cap: cap)
-            if progress.chunk(index).received == before { throw TransferError("连接提前断开") }
+            if progress.chunk(index).received == before { throw TransferError(coreText("连接提前断开")) }
         }
     }
 
@@ -381,7 +381,7 @@ struct RangeTransfer {
                 if r.status == 200 && offset > 0 {
                     // 服务端忽略了 Range：单流可以从头重来，多分片无法继续
                     guard single else {
-                        failure = TransferError("服务器不支持断点续传")
+                        failure = TransferError(coreText("服务器不支持断点续传"))
                         return false
                     }
                     offset = 0
@@ -419,16 +419,16 @@ struct RangeTransfer {
         if let failure { throw failure }
         if chunk.end < 0 {
             // 不带 Range 的探测给过总长：没收够就是提前断流（不能把总长改成已收到的长度当成完成），重试时从断点续传
-            if Self.endedEarly(received: progress.chunk(index).received, total: progress.total) { throw TransferError("连接提前断开") }
+            if Self.endedEarly(received: progress.chunk(index).received, total: progress.total) { throw TransferError(coreText("连接提前断开")) }
             progress.finishOpenEnded(index)
         } else if cap != nil {
             // 分段请求：这一段没取完（且分片也没被切短到已完成）才算断开
             let current = progress.chunk(index)
             if !current.isDone && current.start + current.received <= min(partEnd, current.end) {
-                throw TransferError("连接提前断开")
+                throw TransferError(coreText("连接提前断开"))
             }
         } else if !progress.chunk(index).isDone {
-            throw TransferError("连接提前断开")
+            throw TransferError(coreText("连接提前断开"))
         }
     }
 
@@ -450,12 +450,12 @@ struct RangeTransfer {
 
     static func statusMessage(_ status: Int) -> String {
         switch status {
-        case 403: return "HTTP 403：直链已失效或被拒绝，请重新解析后下载"
-        case 404, 410: return "HTTP \(status)：文件不存在或直链已过期"
-        case 412: return "HTTP 412：直链校验失败，请重新解析后下载"
-        case 416: return "HTTP 416：请求范围无效"
-        case 429: return "HTTP 429：请求太频繁，服务器限流"
-        case 0: return "网络连接失败"
+        case 403: return coreText("HTTP 403：直链已失效或被拒绝，请重新解析后下载")
+        case 404, 410: return coreText("HTTP %1$@：文件不存在或直链已过期", "\(status)")
+        case 412: return coreText("HTTP 412：直链校验失败，请重新解析后下载")
+        case 416: return coreText("HTTP 416：请求范围无效")
+        case 429: return coreText("HTTP 429：请求太频繁，服务器限流")
+        case 0: return coreText("网络连接失败")
         default: return "HTTP \(status)"
         }
     }

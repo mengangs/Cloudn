@@ -77,7 +77,7 @@ struct YouTubeParser: VideoParser {
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         if link.kind == "playlist" { return try await parsePlaylist(link) }
         let id = Self.isVideoID(link.id) ? link.id : (Self.videoID(from: link.url) ?? "")
-        guard Self.isVideoID(id) else { throw VideoParseError(.unsupported, "无法从链接中识别 YouTube 视频 ID") }
+        guard Self.isVideoID(id) else { throw VideoParseError(.unsupported, coreMessage("无法从链接中识别 YouTube 视频 ID")) }
         let session = YouTubeSession(videoID: id)
         try await loadWatchPage(session)
 
@@ -122,7 +122,7 @@ struct YouTubeParser: VideoParser {
         guard let built = complete ?? partial else {
             if let p = failures.first(where: { !$0.botCheck }) ?? failures.first { throw p.error }
             if let p = Self.playability(session.initialResponse) { throw p.error }
-            throw lastError ?? VideoParseError(.unknown, "YouTube 没有返回可下载的格式")
+            throw lastError ?? VideoParseError(.unknown, coreMessage("YouTube 没有返回可下载的格式"))
         }
         return result(id: id, built: built, session: session)
     }
@@ -199,9 +199,9 @@ struct YouTubeParser: VideoParser {
         let r = try await OverseasHTTP.send(.postJSON(Self.playerAPI, body, headers: headers.sortedPairs), site: "YouTube")
         guard r.isSuccess, let json = r.json else {
             switch r.status {
-            case 429: throw VideoParseError(.blocked, "YouTube 请求过于频繁（HTTP 429）")
-            case 403: throw VideoParseError(.unknown, "YouTube 拒绝了请求（HTTP 403），所在网络的 IP 可能被风控，可更换代理节点后重试")
-            default: throw VideoParseError(.unknown, "YouTube 播放接口请求失败（HTTP \(r.status)）")
+            case 429: throw VideoParseError(.blocked, coreMessage("YouTube 请求过于频繁（HTTP 429）"))
+            case 403: throw VideoParseError(.unknown, coreMessage("YouTube 拒绝了请求（HTTP 403），所在网络的 IP 可能被风控，可更换代理节点后重试"))
+            default: throw VideoParseError(.unknown, coreMessage("YouTube 播放接口请求失败（HTTP %1$@）", "\(r.status)"))
             }
         }
         if s.visitorData.isEmpty { s.visitorData = json["responseContext"]["visitorData"].string }
@@ -231,7 +231,7 @@ struct YouTubeParser: VideoParser {
         let r = try await OverseasHTTP.send(.get("https://www.youtube.com/iframe_api", headers: Self.pageHeaders.sortedPairs),
                                             site: "YouTube")
         guard r.isSuccess, let id = Self.playerID(inIframeAPI: r.text) else {
-            throw VideoParseError(.unknown, "获取 YouTube 播放器版本失败（HTTP \(r.status)）")
+            throw VideoParseError(.unknown, coreMessage("获取 YouTube 播放器版本失败（HTTP %1$@）", "\(r.status)"))
         }
         s.playerID = id
         return id
@@ -255,7 +255,7 @@ struct YouTubeParser: VideoParser {
         if let js = YouTubeSignature.cache.playerJS(for: id) { return js }
         let r = try await OverseasHTTP.send(.get(Self.playerURL(id: id), headers: Self.pageHeaders.sortedPairs), site: "YouTube")
         let js = r.text
-        guard r.isSuccess, !js.isEmpty else { throw VideoParseError(.unknown, "下载 YouTube 播放器脚本失败（HTTP \(r.status)）") }
+        guard r.isSuccess, !js.isEmpty else { throw VideoParseError(.unknown, coreMessage("下载 YouTube 播放器脚本失败（HTTP %1$@）", "\(r.status)")) }
         YouTubeSignature.cache.storePlayer(js, timestamp: Self.signatureTimestamp(in: js), for: id)
         return js
     }
@@ -299,7 +299,7 @@ struct YouTubeParser: VideoParser {
         let solution = try await solve(sig: sigs, n: ns, s)
         let medias = Self.medias(choices, solution: solution, base: base)
         guard !medias.isEmpty else {
-            throw VideoParseError(.unknown, "YouTube 播放地址的签名求解失败，播放器脚本可能已更新")
+            throw VideoParseError(.unknown, coreMessage("YouTube 播放地址的签名求解失败，播放器脚本可能已更新"))
         }
         let complete = medias.contains { !$0.audioURL.isEmpty }
         return Built(response: pr, medias: medias, notice: Self.notice(parsed.list, choices: choices), complete: complete)
@@ -312,7 +312,7 @@ struct YouTubeParser: VideoParser {
             guard YouTubeSignature.isSupported else { throw YouTubeSignature.unsupportedError }
             let solution = try await solve(sig: [], n: [challenge], s)
             guard let result = solution.n[challenge] else {
-                throw VideoParseError(.unknown, "YouTube 播放地址的 n 参数求解失败，播放器脚本可能已更新")
+                throw VideoParseError(.unknown, coreMessage("YouTube 播放地址的 n 参数求解失败，播放器脚本可能已更新"))
             }
             url = url.replacingOccurrences(of: "/n/\(challenge)/", with: "/n/\(result)/")
         }
@@ -464,7 +464,7 @@ struct YouTubeParser: VideoParser {
     }
 
     static let mismatch = Playability(
-        error: VideoParseError(.unknown, "YouTube 返回了别的视频的数据，所在网络的 IP 可能被 YouTube 风控，请更换代理节点后重试"),
+        error: VideoParseError(.unknown, coreMessage("YouTube 返回了别的视频的数据，所在网络的 IP 可能被 YouTube 风控，请更换代理节点后重试")),
         definitive: false, botCheck: true, tryEmbedded: false)
 
     /// `simpleText` 或 `runs[].text`
@@ -502,48 +502,48 @@ struct YouTubeParser: VideoParser {
         let suffix = reason.isEmpty ? "" : "（\(reason)）"
 
         if lower.contains("not a bot") || ps["errorScreen"]["playerCaptchaViewModel"].isObject {
-            return Playability(error: VideoParseError(.unknown, "YouTube 要求登录以确认「不是机器人」：所在网络的 IP 被 YouTube 风控了，请更换网络或代理节点后重试"),
+            return Playability(error: VideoParseError(.unknown, coreMessage("YouTube 要求登录以确认「不是机器人」：所在网络的 IP 被 YouTube 风控了，请更换网络或代理节点后重试")),
                                definitive: false, botCheck: true, tryEmbedded: false)
         }
         if lower.contains("try again later") {
-            return Playability(error: VideoParseError(.unknown, "YouTube 暂时限制了所在网络的访问（通常一小时内恢复），请稍后再试或更换代理节点"),
+            return Playability(error: VideoParseError(.unknown, coreMessage("YouTube 暂时限制了所在网络的访问（通常一小时内恢复），请稍后再试或更换代理节点")),
                                definitive: false, botCheck: true, tryEmbedded: false)
         }
         if isAgeGated(pr) {
-            return Playability(error: VideoParseError(.unsupported, "该视频有年龄限制，需要登录并通过年龄验证的 YouTube 账号才能观看，暂不支持"),
+            return Playability(error: VideoParseError(.unsupported, coreMessage("该视频有年龄限制，需要登录并通过年龄验证的 YouTube 账号才能观看，暂不支持")),
                                definitive: false, botCheck: false, tryEmbedded: true)
         }
         if lower.contains("private") {
-            return Playability(error: VideoParseError(.unsupported, "这是私享（Private）视频，只有作者授权的账号才能观看"),
+            return Playability(error: VideoParseError(.unsupported, coreMessage("这是私享（Private）视频，只有作者授权的账号才能观看")),
                                definitive: true, botCheck: false, tryEmbedded: false)
         }
         if lower.contains("members") || lower.contains("join this channel") {
-            return Playability(error: VideoParseError(.unsupported, "这是频道会员专属视频，暂不支持"),
+            return Playability(error: VideoParseError(.unsupported, coreMessage("这是频道会员专属视频，暂不支持")),
                                definitive: true, botCheck: false, tryEmbedded: false)
         }
         if lower.contains("country") || lower.contains("your region") || lower.contains("your location") {
-            return Playability(error: VideoParseError(.unsupported, "该视频在所在网络的地区不可用（地区限制），可切换到其他地区的代理后重试"),
+            return Playability(error: VideoParseError(.unsupported, coreMessage("该视频在所在网络的地区不可用（地区限制），可切换到其他地区的代理后重试")),
                                definitive: true, botCheck: false, tryEmbedded: false)
         }
         if lower.contains("made for kids") {
-            return Playability(error: VideoParseError(.unsupported, "该视频为儿童内容，当前方式无法播放"),
+            return Playability(error: VideoParseError(.unsupported, coreMessage("该视频为儿童内容，当前方式无法播放")),
                                definitive: false, botCheck: false, tryEmbedded: true)
         }
         switch status {
         case "ERROR":
-            return Playability(error: VideoParseError(.notFound, "YouTube 视频不存在或已被删除\(suffix)"),
+            return Playability(error: VideoParseError(.notFound, coreMessage("YouTube 视频不存在或已被删除%1$@", "\(suffix)")),
                                definitive: true, botCheck: false, tryEmbedded: false)
         case "LIVE_STREAM_OFFLINE":
-            return Playability(error: VideoParseError(.unsupported, "直播尚未开始或已结束且没有回放，暂时没有可下载的视频"),
+            return Playability(error: VideoParseError(.unsupported, coreMessage("直播尚未开始或已结束且没有回放，暂时没有可下载的视频")),
                                definitive: true, botCheck: false, tryEmbedded: false)
         case "LOGIN_REQUIRED":
-            return Playability(error: VideoParseError(.unsupported, "该视频需要登录 YouTube 才能观看，暂不支持\(suffix)"),
+            return Playability(error: VideoParseError(.unsupported, coreMessage("该视频需要登录 YouTube 才能观看，暂不支持%1$@", "\(suffix)")),
                                definitive: false, botCheck: false, tryEmbedded: false)
         case "UNPLAYABLE":
-            return Playability(error: VideoParseError(.unsupported, "该视频在 YouTube 上无法播放\(suffix)"),
+            return Playability(error: VideoParseError(.unsupported, coreMessage("该视频在 YouTube 上无法播放%1$@", "\(suffix)")),
                                definitive: false, botCheck: false, tryEmbedded: false)
         default:
-            return Playability(error: VideoParseError(.unknown, "YouTube 无法播放该视频（\(status)）\(suffix)"),
+            return Playability(error: VideoParseError(.unknown, coreMessage("YouTube 无法播放该视频（%1$@）%2$@", "\(status)", "\(suffix)")),
                                definitive: false, botCheck: false, tryEmbedded: false)
         }
     }
@@ -551,9 +551,9 @@ struct YouTubeParser: VideoParser {
     /// 直播 / 首映：只支持已结束并生成回放的
     static func liveError(_ pr: JSON) -> VideoParseError? {
         let d = pr["videoDetails"]
-        if d["isUpcoming"].bool { return VideoParseError(.unsupported, "直播或首映尚未开始，暂时没有可下载的视频") }
-        if d["isLive"].bool { return VideoParseError(.unsupported, "暂不支持下载正在进行的 YouTube 直播，请等直播结束生成回放后再试") }
-        if d["isPostLiveDvr"].bool { return VideoParseError(.unsupported, "直播刚结束，回放仍在处理中，请稍后再试") }
+        if d["isUpcoming"].bool { return VideoParseError(.unsupported, coreMessage("直播或首映尚未开始，暂时没有可下载的视频")) }
+        if d["isLive"].bool { return VideoParseError(.unsupported, coreMessage("暂不支持下载正在进行的 YouTube 直播，请等直播结束生成回放后再试")) }
+        if d["isPostLiveDvr"].bool { return VideoParseError(.unsupported, coreMessage("直播刚结束，回放仍在处理中，请稍后再试")) }
         return nil
     }
 
@@ -752,14 +752,14 @@ struct YouTubeParser: VideoParser {
             let av1 = adaptive.filter { $0.isAV1MP4 && $0.resolution > top }
             for r in Set(av1.map { $0.resolution }).sorted(by: >) {
                 guard let best = bestVideo(av1.filter { $0.resolution == r }) else { continue }
-                out.append(Choice(kind: .video, main: best, audio: audio, quality: label(best) + " · AV1（需 A17 Pro / M3 及以上机型）",
+                out.append(Choice(kind: .video, main: best, audio: audio, quality: label(best) + coreText(" · AV1（需 A17 Pro / M3 及以上机型）"),
                                   suffix: "_\(r)p_av1"))
             }
         }
         let progressive = all.filter { $0.progressive && $0.mime == "video/mp4" }
         if let p = bestVideo(progressive) {
             let suffix = out.isEmpty ? "" : "_\(p.resolution)p"
-            out.append(Choice(kind: .video, main: p, audio: nil, quality: "\(label(p))（音视频合一）", suffix: suffix))
+            out.append(Choice(kind: .video, main: p, audio: nil, quality: coreText("%1$@（音视频合一）", "\(label(p))"), suffix: suffix))
         }
         if let audio {
             out.append(Choice(kind: .audio, main: audio, audio: nil, quality: "仅音频", suffix: ""))
@@ -804,22 +804,22 @@ struct YouTubeParser: VideoParser {
         let offered = choices.filter { $0.kind == .video }.map { $0.main.resolution }.max() ?? 0
         let higher = list.contains { !$0.progressive && $0.mime.hasPrefix("video/") && !$0.isMP4Video && !$0.isAV1MP4 && $0.resolution > offered }
         if offered > 0 && higher {
-            return "该视频更高的画质只有 VP9 编码，iOS 无法合并，已提供可用的最高画质（\(offered)p）"
+            return coreText("该视频更高的画质只有 VP9 编码，iOS 无法合并，已提供可用的最高画质（%1$@p）", "\(offered)")
         }
         return ""
     }
 
     static func noFormatError(_ parsed: Formats) -> VideoParseError {
         if parsed.list.isEmpty && parsed.drm > 0 {
-            return VideoParseError(.unsupported, "该视频受 DRM 保护（如付费影片），无法下载")
+            return VideoParseError(.unsupported, coreMessage("该视频受 DRM 保护（如付费影片），无法下载"))
         }
         if parsed.list.isEmpty && parsed.missingURL > 0 {
-            return VideoParseError(.unknown, "YouTube 对当前会话只提供 SABR 流（没有直链），暂时无法下载，请稍后或更换代理节点再试")
+            return VideoParseError(.unknown, coreMessage("YouTube 对当前会话只提供 SABR 流（没有直链），暂时无法下载，请稍后或更换代理节点再试"))
         }
         if !YouTubeSignature.isSupported && parsed.list.contains(where: { $0.needsJS }) {
             return YouTubeSignature.unsupportedError
         }
-        return VideoParseError(.unsupported, "YouTube 没有返回 iOS 可合并的 MP4 / M4A 格式")
+        return VideoParseError(.unsupported, coreMessage("YouTube 没有返回 iOS 可合并的 MP4 / M4A 格式"))
     }
 
     // MARK: 纯逻辑：元数据

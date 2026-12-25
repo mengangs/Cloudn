@@ -24,5 +24,6 @@ struct DownloadActivityAttributes: ActivityAttributes {
         var remaining: Int64? = nil
         /// 主题色「浅色 RRGGBB,深色 RRGGBB」；nil 表示默认的陶土色。可选，旧版本的状态里没有
         var accent: String? = nil
+        var language: String? = nil
     }
 }

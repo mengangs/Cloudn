@@ -31,10 +31,10 @@ public final class GuangYaResolver: ShareResolver, @unchecked Sendable {
     public func openSession(_ share: ParsedShare, pwd: String?) async throws -> ShareSession {
         let code = pwd?.nilIfBlank ?? share.pwd ?? ""
         let data = try await call("get_share_access_token", .object([("shareId", .string(share.shareId)), ("code", .string(code))]),
-                                  fallback: "获取分享访问令牌失败")
+                                  fallback: coreText("获取分享访问令牌失败"))
         let token = data.string("accessToken", "access_token")
-        guard !token.isEmpty else { throw CloudnError("光鸭分享链接无效") }
-        let summary = try? await call("get_share_summary", .object([("shareId", .string(share.shareId))]), fallback: "获取分享信息失败")
+        guard !token.isEmpty else { throw CloudnError(coreMessage("光鸭分享链接无效")) }
+        let summary = try? await call("get_share_summary", .object([("shareId", .string(share.shareId))]), fallback: coreText("获取分享信息失败"))
         let title = summary?.string("title", "shareName") ?? ""
         return ShareSession(platform: .guangya, shareId: share.shareId, stoken: token,
                             title: title.isEmpty ? "光鸭云盘分享" : title, rootId: "")
@@ -50,7 +50,7 @@ public final class GuangYaResolver: ShareResolver, @unchecked Sendable {
                 ("sortType", .int(0)), ("accessToken", .string(session.stoken))
             ]
             if let cursor { fields.append(("cursor", .string(cursor))) }
-            let data = try await call("get_share_page_files_list", .object(fields), fallback: "获取分享文件列表失败")
+            let data = try await call("get_share_page_files_list", .object(fields), fallback: coreText("获取分享文件列表失败"))
             for f in Self.listArray(data).map({ Self.parseFile($0) }) where seen.insert(f.fid).inserted { all.append(f) }
             let next = data["cursor"].string
             guard data["hasMore"].bool, !next.isEmpty, next != cursor else { break }
@@ -63,22 +63,22 @@ public final class GuangYaResolver: ShareResolver, @unchecked Sendable {
         let data: JSON
         do {
             data = try await call("get_share_download_url", .object([("fileId", .string(file.fid)), ("accessToken", .string(session.stoken))]),
-                                  fallback: "获取下载地址失败")
+                                  fallback: coreText("获取下载地址失败"))
         } catch let e as CloudnError where e.code == 207 {
             guard let cred = try? await credential() else {
-                throw CloudnError("分享者未开放免登录下载，请先到「我的」页登录光鸭云盘（会临时转存后下载）", code: 207)
+                throw CloudnError(coreMessage("分享者未开放免登录下载，请先到「我的」页登录光鸭云盘（会临时转存后下载）"), code: 207)
             }
             return try await transferAndLink(session, file: file, cred: cred)
         }
         let url = data.string("signedURL", "signedUrl", "downloadUrl", "download_url", "url", "cdnUrl")
-        guard !url.isEmpty else { throw CloudnError("光鸭未返回有效下载地址，请确认下载权限") }
+        guard !url.isEmpty else { throw CloudnError(coreMessage("光鸭未返回有效下载地址，请确认下载权限")) }
         let size = data["size"].int64 > 0 ? data["size"].int64 : file.size
         return DownloadLink(fileName: file.name, url: url, size: size, headers: ["User-Agent": Self.ua, "Referer": Self.webSite + "/"])
     }
 
     public func cleanup(token: String) async {
         guard let cred = try? await credential() else { return }
-        _ = try? await call("file/delete_file", .object([("fileIds", .array([.string(token)]))]), fallback: "删除失败", cred: cred)
+        _ = try? await call("file/delete_file", .object([("fileIds", .array([.string(token)]))]), fallback: coreText("删除失败"), cred: cred)
     }
 
     // MARK: 受限分享：临时转存 → 个人盘取链
@@ -88,7 +88,7 @@ public final class GuangYaResolver: ShareResolver, @unchecked Sendable {
         do {
             try await restore(session, ids: [file.fid], to: folder, cred: cred)
             let target = try await pollCopied(folder: folder, source: file, cred: cred)
-            let data = try await call("get_res_download_url", .object([("fileId", .string(target.fid))]), fallback: "获取下载地址失败", cred: cred)
+            let data = try await call("get_res_download_url", .object([("fileId", .string(target.fid))]), fallback: coreText("获取下载地址失败"), cred: cred)
             return try Self.personalLink(data, file: file, cleanupToken: folder)
         } catch {
             await Task.detached { [self] in await cleanup(token: folder) }.value
@@ -102,24 +102,24 @@ public final class GuangYaResolver: ShareResolver, @unchecked Sendable {
             try await Task.sleep(nanoseconds: Self.taskDelay)
             let files = (try? await personalList(folder, cred: cred)) ?? []
             let matches = files.filter { !$0.isDirectory && $0.name == source.name }
-            if matches.count > 1 { throw CloudnError("光鸭临时目录出现同名文件，无法确定下载目标") }
+            if matches.count > 1 { throw CloudnError(coreMessage("光鸭临时目录出现同名文件，无法确定下载目标")) }
             if let target = matches.first { return target }
         }
-        throw CloudnError("光鸭转存已提交，目标文件暂不可见，请稍后重试")
+        throw CloudnError(coreMessage("光鸭转存已提交，目标文件暂不可见，请稍后重试"))
     }
 
     private func createDir(parent: String, name: String, cred: GuangYaCredential) async throws -> String {
         let data = try await call("file/create_dir", .object([("parentId", .string(parent)), ("dirName", .string(name)), ("failIfNameExist", .bool(true))]),
-                                  fallback: "新建文件夹失败", cred: cred)
+                                  fallback: coreText("新建文件夹失败"), cred: cred)
         let id = data.string("fileId", "id")
-        guard !id.isEmpty, data["resType"].string != "1" else { throw CloudnError("光鸭未创建文件夹，请检查是否存在同名文件") }
+        guard !id.isEmpty, data["resType"].string != "1" else { throw CloudnError(coreMessage("光鸭未创建文件夹，请检查是否存在同名文件")) }
         return id
     }
 
     /// restore_share：body 的 accessToken 是分享访问令牌，Authorization 用账号令牌
     private func restore(_ session: ShareSession, ids: [String], to parent: String, cred: GuangYaCredential) async throws {
         let data = try await call("restore_share", .object([("accessToken", .string(session.stoken)), ("fileIds", .array(ids.map { .string($0) })),
-                                                            ("parentId", .string(parent))]), fallback: "转存失败", cred: cred)
+                                                            ("parentId", .string(parent))]), fallback: coreText("转存失败"), cred: cred)
         let task = data["taskId"].string
         if !task.isEmpty { try await waitTask(task, cred: cred) }
     }
@@ -128,15 +128,15 @@ public final class GuangYaResolver: ShareResolver, @unchecked Sendable {
     private func waitTask(_ id: String, cred: GuangYaCredential) async throws {
         for _ in 0..<80 {
             try await Task.sleep(nanoseconds: Self.taskDelay)
-            let data = try await call("get_task_status", .object([("taskId", .string(id))]), fallback: "任务状态查询失败", cred: cred)
+            let data = try await call("get_task_status", .object([("taskId", .string(id))]), fallback: coreText("任务状态查询失败"), cred: cred)
             let status = data["status"].int
             let detail = data["detail"]["code"].int
             if status == 2 && detail == 0 { return }
             if status == 3 || (status == 2 && detail != 0) {
-                throw CloudnError(data["detail"]["msg"].string.nilIfBlank ?? "光鸭操作失败")
+                throw CloudnError(data["detail"]["msg"].string.nilIfBlank ?? coreText("光鸭操作失败"))
             }
         }
-        throw CloudnError("光鸭操作仍在处理中，请稍后刷新确认结果")
+        throw CloudnError(coreMessage("光鸭操作仍在处理中，请稍后刷新确认结果"))
     }
 
     /// 个人盘列目录：page 从 0 开始翻页
@@ -147,7 +147,7 @@ public final class GuangYaResolver: ShareResolver, @unchecked Sendable {
             let data = try await call("file/get_file_list", .object([
                 ("parentId", .string(parentId)), ("pageSize", .int(Int64(Self.pageSize))), ("orderBy", .int(0)),
                 ("sortType", .int(0)), ("page", .int(Int64(page)))
-            ]), fallback: "获取文件列表失败", cred: cred)
+            ]), fallback: coreText("获取文件列表失败"), cred: cred)
             let list = Self.listArray(data).map { Self.parseFile($0) }
             var added = 0
             for f in list where seen.insert(f.fid).inserted { all.append(f); added += 1 }
@@ -176,7 +176,7 @@ public final class GuangYaResolver: ShareResolver, @unchecked Sendable {
         // 并发请求合并成一次续期；续期失败沿用旧凭据（由接口报登录失效）
         let (stored, current, http, store) = (raw, cred, client, credentials)
         guard let renewedRaw = try? await CredentialRenewal.shared.renew(.guangya, raw: stored, {
-            guard let renewed = await GuangYaLogin.refresh(current, client: http) else { throw CloudnError("光鸭云盘登录续期失败") }
+            guard let renewed = await GuangYaLogin.refresh(current, client: http) else { throw CloudnError(coreMessage("光鸭云盘登录续期失败")) }
             await store.updateCookie(renewed.serialized, replacing: stored, for: .guangya)
             return renewed.serialized
         }), let renewed = GuangYaCredential.parse(renewedRaw) else { return cred }
@@ -195,7 +195,7 @@ public final class GuangYaResolver: ShareResolver, @unchecked Sendable {
         ]
         if let cred { headers.append(("Authorization", "Bearer " + cred.accessToken)) }
         let r = try await client.send(HTTPRequest(url: apiBase + prefix + name, method: "POST", headers: headers, body: Data(body.text.utf8)))
-        guard let json = r.json, json.isObject else { throw CloudnError("光鸭响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("光鸭响应解析失败（HTTP %1$@）", "\(r.status)")) }
         try Self.check(json, fallback: fallback)
         return json["data"]
     }
@@ -271,9 +271,9 @@ extension GuangYaResolver: DriveManager {
     }
 
     public func driveDownloadLink(_ file: ShareFile) async throws -> DownloadLink {
-        guard !file.isDirectory else { throw CloudnError("文件夹无法直接下载") }
+        guard !file.isDirectory else { throw CloudnError(coreMessage("文件夹无法直接下载")) }
         let cred = try await credential()
-        let data = try await call("get_res_download_url", .object([("fileId", .string(file.fid))]), fallback: "获取下载地址失败", cred: cred)
+        let data = try await call("get_res_download_url", .object([("fileId", .string(file.fid))]), fallback: coreText("获取下载地址失败"), cred: cred)
         return try Self.personalLink(data, file: file)
     }
 
@@ -282,32 +282,32 @@ extension GuangYaResolver: DriveManager {
     }
 
     public func rename(_ file: ShareFile, to name: String) async throws {
-        try await runTask("file/rename", .object([("fileId", .string(file.fid)), ("newName", .string(name))]), fallback: "重命名失败")
+        try await runTask("file/rename", .object([("fileId", .string(file.fid)), ("newName", .string(name))]), fallback: coreText("重命名失败"))
     }
 
     public func move(_ files: [ShareFile], to folderId: String) async throws {
         guard !files.isEmpty else { return }
-        try await runTask("file/move_file", .object([("fileIds", Self.idArray(files)), ("parentId", .string(folderId))]), fallback: "移动失败")
+        try await runTask("file/move_file", .object([("fileIds", Self.idArray(files)), ("parentId", .string(folderId))]), fallback: coreText("移动失败"))
     }
 
     public func delete(_ files: [ShareFile]) async throws {
         guard !files.isEmpty else { return }
-        try await runTask("file/delete_file", .object([("fileIds", Self.idArray(files))]), fallback: "删除失败")
+        try await runTask("file/delete_file", .object([("fileIds", Self.idArray(files))]), fallback: coreText("删除失败"))
     }
 
     /// 无提取码的分享；validateDuration 为天数（0 = 永久）
     public func createShare(_ files: [ShareFile], expiry: ShareExpiry) async throws -> DriveShareLink {
-        guard !files.isEmpty else { throw CloudnError("请选择要分享的文件") }
+        guard !files.isEmpty else { throw CloudnError(coreMessage("请选择要分享的文件")) }
         try expiry.require(in: shareExpiryOptions)
         let cred = try await credential()
-        let data = try await call("share_file", Self.shareBody(files, code: "", days: expiry.days), fallback: "创建分享失败", cred: cred)
-        guard let link = Self.parseShare(data, code: "") else { throw CloudnError("创建分享失败") }
+        let data = try await call("share_file", Self.shareBody(files, code: "", days: expiry.days), fallback: coreText("创建分享失败"), cred: cred)
+        guard let link = Self.parseShare(data, code: "") else { throw CloudnError(coreMessage("创建分享失败")) }
         return link
     }
 
     public func quota() async -> DriveQuota? {
         guard let cred = try? await credential(),
-              let data = try? await call("get_assets", .object([]), fallback: "获取容量信息失败", cred: cred, prefix: "/assets/v1/") else { return nil }
+              let data = try? await call("get_assets", .object([]), fallback: coreText("获取容量信息失败"), cred: cred, prefix: "/assets/v1/") else { return nil }
         return Self.parseQuota(data)
     }
 
@@ -356,7 +356,7 @@ extension GuangYaResolver: DriveManager {
 
     static func personalLink(_ data: JSON, file: ShareFile, cleanupToken: String? = nil) throws -> DownloadLink {
         let url = data.string("signedURL", "signedUrl", "downloadUrl", "download_url", "url", "cdnUrl")
-        guard !url.isEmpty else { throw CloudnError("光鸭未返回有效下载地址，请确认下载权限") }
+        guard !url.isEmpty else { throw CloudnError(coreMessage("光鸭未返回有效下载地址，请确认下载权限")) }
         let size = data["size"].int64 > 0 ? data["size"].int64 : file.size
         return DownloadLink(fileName: file.name, url: url, size: size, headers: ["User-Agent": ua, "Referer": webSite + "/"],
                             cleanupToken: cleanupToken)
@@ -433,7 +433,7 @@ extension GuangYaResolver: DriveUploader {
         guard rapid || isUploadSuccessMsg(msg) else { throw CloudnError(msg, code: code) }
         let data = json["data"]
         let taskId = data["taskId"].string.trimmed
-        guard !taskId.isEmpty else { throw CloudnError("光鸭未返回上传任务（code=\(code)）") }
+        guard !taskId.isEmpty else { throw CloudnError(coreMessage("光鸭未返回上传任务（code=%1$@）", "\(code)")) }
         let creds = data["creds"]
         let bucket = data["bucketName"].string.trimmed
         let ticket = UploadTicket(
@@ -445,7 +445,7 @@ extension GuangYaResolver: DriveUploader {
         )
         if !rapid {
             guard !ticket.objectPath.isEmpty, !ticket.bucket.isEmpty, !ticket.host.isEmpty, !ticket.accessKeyId.isEmpty,
-                  !ticket.accessKeySecret.isEmpty else { throw CloudnError("光鸭上传凭证不完整，请稍后重试") }
+                  !ticket.accessKeySecret.isEmpty else { throw CloudnError(coreMessage("光鸭上传凭证不完整，请稍后重试")) }
         }
         return ticket
     }
@@ -497,7 +497,7 @@ extension GuangYaResolver: DriveUploader {
         let msg = json.string("msg", "message").trimmed
         let waiting: Set<Int> = [0, 145, 146, 147, 155, 163]
         if waiting.contains(code) || msg.isEmpty { return .pending }
-        return .failed("光鸭上传处理失败：\(msg)（code=\(code)）")
+        return .failed(coreText("光鸭上传处理失败：%1$@（code=%2$@）", "\(msg)", "\(code)"))
     }
 
     // MARK: 请求
@@ -512,7 +512,7 @@ extension GuangYaResolver: DriveUploader {
         let r = try await client.send(HTTPRequest(url: apiBase + "/userres/v1/" + name, method: "POST", headers: headers,
                                                   body: Data(body.text.utf8)))
         if r.status == 401 { throw SharePlatform.guangya.loginRequired }
-        guard let json = r.json, json.isObject else { throw CloudnError("光鸭响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("光鸭响应解析失败（HTTP %1$@）", "\(r.status)")) }
         return json
     }
 
@@ -527,7 +527,7 @@ extension GuangYaResolver: DriveUploader {
         let initiated = try await ossRequest(ticket, signer: signer, method: "POST", query: [("sequential", ""), ("uploads", "")],
                                              contentType: octet, body: .data(Data()))
         guard let uploadId = UploadUtil.xmlValue("UploadId", in: initiated.text)?.nilIfBlank else {
-            throw CloudnError("光鸭 OSS 未返回分片上传 ID")
+            throw CloudnError(coreMessage("光鸭 OSS 未返回分片上传 ID"))
         }
         let parts = UploadUtil.parts(size: size, partSize: Self.uploadPartSize(for: size))
         let total = Double(size)
@@ -540,7 +540,7 @@ extension GuangYaResolver: DriveUploader {
                                          body: .file(file, offset: part.offset, length: part.length)) { done in
                 progress(.uploading, Double(base + done) / total)
             }
-            guard let etag = r.header("ETag")?.nilIfBlank else { throw CloudnError("光鸭分片上传未返回 ETag") }
+            guard let etag = r.header("ETag")?.nilIfBlank else { throw CloudnError(coreMessage("光鸭分片上传未返回 ETag")) }
             etags.append(etag)
             sent += part.length
         }
@@ -563,7 +563,7 @@ extension GuangYaResolver: DriveUploader {
             last = r
         }
         let code = last.flatMap { UploadUtil.xmlValue("Code", in: $0.text) } ?? ""
-        throw CloudnError("光鸭 OSS 上传失败（HTTP \(last?.status ?? 0)\(code.isEmpty ? "" : " " + code)）")
+        throw CloudnError(coreMessage("光鸭 OSS 上传失败（HTTP %1$@%2$@）", "\(last?.status ?? 0)", "\(code.isEmpty ? "" : " " + code)"))
     }
 
     /// 每秒查一次，最多 300 次
@@ -577,6 +577,6 @@ extension GuangYaResolver: DriveUploader {
             }
             if i < 299 { try await Task.sleep(nanoseconds: 1_000_000_000) }
         }
-        throw CloudnError("光鸭仍在处理上传的文件，请稍后刷新确认")
+        throw CloudnError(coreMessage("光鸭仍在处理上传的文件，请稍后刷新确认"))
     }
 }

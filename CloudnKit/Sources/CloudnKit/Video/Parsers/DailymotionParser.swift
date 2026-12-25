@@ -15,21 +15,21 @@ struct DailymotionParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let xid = link.id.isEmpty ? (Self.videoID(from: link.url) ?? "") : link.id
-        guard !xid.isEmpty else { throw VideoParseError(.unsupported, "无法从链接中识别 Dailymotion 视频 ID") }
+        guard !xid.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法从链接中识别 Dailymotion 视频 ID")) }
 
         let url = "https://www.dailymotion.com/player/metadata/video/\(xid)?app=com.dailymotion.neon"
         let r = try await OverseasHTTP.send(.get(url, headers: headers.sortedPairs), site: "Dailymotion")
         guard let metadata = r.json, metadata.isObject else {
             switch r.status {
-            case 404, 410: throw VideoParseError(.notFound, "Dailymotion 视频不存在或已删除")
-            case 403, 429: throw VideoParseError(.blocked, "Dailymotion 拒绝了请求（HTTP \(r.status)），请稍后重试")
-            default: throw VideoParseError(.unknown, "Dailymotion 元数据获取失败（HTTP \(r.status)）")
+            case 404, 410: throw VideoParseError(.notFound, coreMessage("Dailymotion 视频不存在或已删除"))
+            case 403, 429: throw VideoParseError(.blocked, coreMessage("Dailymotion 拒绝了请求（HTTP %1$@），请稍后重试", "\(r.status)"))
+            default: throw VideoParseError(.unknown, coreMessage("Dailymotion 元数据获取失败（HTTP %1$@）", "\(r.status)"))
             }
         }
         try Self.checkError(metadata)
         let streams = Self.streams(metadata)
         guard !streams.isEmpty else {
-            throw VideoParseError(.unsupported, "这个 Dailymotion 视频没有可下载的播放地址")
+            throw VideoParseError(.unsupported, coreMessage("这个 Dailymotion 视频没有可下载的播放地址"))
         }
 
         let title = metadata["title"].string
@@ -63,7 +63,7 @@ struct DailymotionParser: VideoParser {
         let title = error.string("title", "raw_message", "message")
         let code = error["code"].string
         if code == "DM007" {
-            throw VideoParseError(.unsupported, "Dailymotion：该视频在当前地区不可观看（\(title)）")
+            throw VideoParseError(.unsupported, coreMessage("Dailymotion：该视频在当前地区不可观看（%1$@）", "\(title)"))
         }
         let detail = title.isEmpty ? "视频不可用（\(code)）" : title
         throw VideoParseError(.unknown, "Dailymotion：\(detail)")

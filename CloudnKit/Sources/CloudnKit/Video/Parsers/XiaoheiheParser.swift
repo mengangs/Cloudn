@@ -37,7 +37,7 @@ struct XiaoheiheParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let id = link.id.isEmpty ? (Self.linkID(from: link.url) ?? "") : link.id
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法识别小黑盒帖子链接") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法识别小黑盒帖子链接")) }
         let pageURL = "https://www.xiaoheihe.cn/app/bbs/link/\(id)"
 
         // 1. 纯接口（不带设备指纹）
@@ -53,7 +53,7 @@ struct XiaoheiheParser: VideoParser {
             if let post = Self.post(fromLink: linkJSON), !(post.videos.isEmpty && post.images.isEmpty) {
                 return build(id: id, pageURL: pageURL, post: post, notice: "")
             }
-            throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频")
+            throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频"))
         }
 
         // 2. 隐藏浏览器跑官方页面
@@ -67,10 +67,10 @@ struct XiaoheiheParser: VideoParser {
                 return build(id: id, pageURL: pageURL, post: post, notice: "")
             }
             if let post = Self.post(fromDOM: payload["dom"]) {
-                return build(id: id, pageURL: pageURL, post: post, notice: "接口数据未取到，媒体取自网页画面，可能不全或非原图")
+                return build(id: id, pageURL: pageURL, post: post, notice: coreText("接口数据未取到，媒体取自网页画面，可能不全或非原图"))
             }
         }
-        throw apiError ?? VideoParseError(.unknown, "小黑盒解析失败，请稍后重试")
+        throw apiError ?? VideoParseError(.unknown, coreMessage("小黑盒解析失败，请稍后重试"))
     }
 
     // MARK: 接口
@@ -87,11 +87,11 @@ struct XiaoheiheParser: VideoParser {
         ]
         if !cookie.isEmpty { headers["Cookie"] = cookie }
         let r = try await VideoHTTP.send(.get(url, headers: headers.sortedPairs))
-        try VideoHTTP.requireSuccess(r, "小黑盒帖子接口")
-        guard let body = r.json, body.isObject else { throw VideoParseError(.blocked, "小黑盒接口返回了非 JSON 响应（可能触发了风控）") }
+        try VideoHTTP.requireSuccess(r, coreText("小黑盒帖子接口"))
+        guard let body = r.json, body.isObject else { throw VideoParseError(.blocked, coreMessage("小黑盒接口返回了非 JSON 响应（可能触发了风控）")) }
         try Self.checkStatus(body)
         let link = body["result"]["link"]
-        guard link.isObject else { throw VideoParseError(.notFound, "小黑盒没有返回该帖子的数据（可能已删除）") }
+        guard link.isObject else { throw VideoParseError(.notFound, coreMessage("小黑盒没有返回该帖子的数据（可能已删除）")) }
         return link
     }
 
@@ -111,15 +111,15 @@ struct XiaoheiheParser: VideoParser {
         switch status {
         case "ok": return
         case "login", "relogin":
-            throw VideoParseError(.unknown, "该帖子需要登录小黑盒后才能查看" + (msg.isEmpty ? "" : "（\(msg)）"))
+            throw VideoParseError(.unknown, coreText("该帖子需要登录小黑盒后才能查看") + (msg.isEmpty ? "" : "（\(msg)）"))
         case "show_captcha":
-            throw VideoParseError(.blocked, "小黑盒要求过验证码，请稍后重试")
+            throw VideoParseError(.blocked, coreMessage("小黑盒要求过验证码，请稍后重试"))
         case "lack_token":
-            throw VideoParseError(.blocked, "小黑盒要求设备令牌" + (msg.isEmpty ? "" : "（\(msg)）"))
+            throw VideoParseError(.blocked, coreText("小黑盒要求设备令牌") + (msg.isEmpty ? "" : "（\(msg)）"))
         case "failed":
-            throw VideoParseError(.notFound, msg.isEmpty ? "小黑盒帖子不存在或已删除" : "小黑盒：\(msg)")
+            throw VideoParseError(.notFound, msg.isEmpty ? coreText("小黑盒帖子不存在或已删除") : coreText("小黑盒：%1$@", "\(msg)"))
         default:
-            throw VideoParseError(.unknown, "小黑盒接口返回异常状态：\(status.isEmpty ? "未知" : status)")
+            throw VideoParseError(.unknown, coreMessage("小黑盒接口返回异常状态：%1$@", "\(status.isEmpty ? coreText("未知") : status)"))
         }
     }
 

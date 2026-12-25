@@ -63,7 +63,7 @@ public final class Pan123Resolver: ShareResolver, @unchecked Sendable {
 
     public func downloadLink(_ session: ShareSession, file: ShareFile) async throws -> DownloadLink {
         guard let token = await credentials.cookie(for: .pan123)?.nilIfBlank else {
-            throw CloudnError("123 云盘需要登录后才能下载，请到「我的」页登录 123 云盘")
+            throw CloudnError(coreMessage("123 云盘需要登录后才能下载，请到「我的」页登录 123 云盘"))
         }
         let parts = file.token.components(separatedBy: "|")
         let body: [String: Any] = [
@@ -73,9 +73,9 @@ public final class Pan123Resolver: ShareResolver, @unchecked Sendable {
         let path = "/b/api/share/download/info"
         let json = try await callJSON(.postJSON(downloadBase + path, body,
                                                 headers: authHeaders(path: path, token: token, platform: "android", appVersion: "39")))
-        try Self.check(json, fallback: "获取下载链接失败")
+        try Self.check(json, fallback: coreText("获取下载链接失败"))
         let raw = json["data"]["DownloadURL"].string
-        guard !raw.isEmpty else { throw CloudnError("123 云盘未返回下载链接") }
+        guard !raw.isEmpty else { throw CloudnError(coreMessage("123 云盘未返回下载链接")) }
         let real = await followRedirectURL(Self.decodeDownloadURL(raw) ?? raw)
         return DownloadLink(fileName: file.name, url: real, size: file.size, headers: ["User-Agent": Self.dartUA, "Referer": Self.referer])
     }
@@ -107,9 +107,9 @@ public final class Pan123Resolver: ShareResolver, @unchecked Sendable {
             "&shareKey=\(key.urlQueryEncoded)&ParentFileId=\(parent.urlQueryEncoded)&Page=\(page)"
         if !pwd.isEmpty { url += "&SharePwd=\(pwd.urlQueryEncoded)" }
         let json = try await callJSON(.get(url, headers: [("User-Agent", Self.dartUA)]))
-        try Self.check(json, fallback: "获取文件列表失败")
+        try Self.check(json, fallback: coreText("获取文件列表失败"))
         let data = json["data"]
-        if data["Expired"].bool { throw CloudnError("分享已失效") }
+        if data["Expired"].bool { throw CloudnError(coreMessage("分享已失效")) }
         let files = data["InfoList"].array.map { Self.parseItem($0) }
         if let id = files.lazy.compactMap({ Self.mshareId(fromToken: $0.token) }).first { await state.set(key, id) }
         return (files, data["Next"].string != "-1")
@@ -205,14 +205,14 @@ public final class Pan123Resolver: ShareResolver, @unchecked Sendable {
 
     func callJSON(_ req: HTTPRequest) async throws -> JSON {
         let r = try await client.send(req)
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
         return json
     }
 
     static func check(_ json: JSON, fallback: String) throws {
         let code = json.has("code") ? json["code"].int : -1
         guard code != 0 else { return }
-        if code == 401 { throw CloudnError("123 云盘登录已失效，请到「我的」页重新登录", code: code) }
+        if code == 401 { throw CloudnError(coreMessage("123 云盘登录已失效，请到「我的」页重新登录"), code: code) }
         let msg = json["message"].string
         throw CloudnError(msg.isEmpty ? "\(fallback)（\(code)）" : msg, code: code)
     }
@@ -233,7 +233,7 @@ extension Pan123Resolver: ShareSaver {
                 "&parentFileId=\(parentId.urlQueryEncoded)&trashed=false&SearchData=&Page=\(page)&OnlyLookAbnormalFile=0" +
                 "&event=homeListFile&operateType=1&inDirectSpace=false"
             let json = try await callJSON(.get(url, headers: authHeaders(path: path, token: token)))
-            try Self.check(json, fallback: "获取文件夹失败")
+            try Self.check(json, fallback: coreText("获取文件夹失败"))
             let data = json["data"]
             all += data["InfoList"].array.map { Self.parseItem($0) }.filter(\.isDirectory)
             let cursor = data["Next"].string
@@ -248,7 +248,7 @@ extension Pan123Resolver: ShareSaver {
         guard let token = await credentials.cookie(for: .pan123)?.nilIfBlank else { throw SharePlatform.pan123.loginRequired }
         let cached = await state.mshare[session.shareId]
         guard let mshare = cached ?? files.lazy.compactMap({ Self.mshareId(fromToken: $0.token) }).first else {
-            throw CloudnError("无法识别 123 分享的转存标识，请重新解析后再试")
+            throw CloudnError(coreMessage("无法识别 123 分享的转存标识，请重新解析后再试"))
         }
         let base = "https://\(mshare).mshare.123pan.cn/b/api/restful/goapi/v1/file/copy/save"
         let headers: [(String, String)] = [("Authorization", "Bearer \(token)"), ("LoginUuid", loginUUID), ("platform", "web"),
@@ -259,9 +259,9 @@ extension Pan123Resolver: ShareSaver {
             let body: [String: Any] = ["fileList": batch.map { Self.copySaveEntry($0, parent: parent) }, "shareKey": session.shareId,
                                        "sharePwd": session.stoken, "currentLevel": 1, "superAdmin": NSNull()]
             let json = try await callJSON(.postJSON(base, body, headers: headers))
-            try Self.check(json, fallback: "转存失败")
+            try Self.check(json, fallback: coreText("转存失败"))
             let taskId = json["data"]["taskID"].string
-            guard !taskId.isEmpty else { throw CloudnError("123 云盘未返回转存任务") }
+            guard !taskId.isEmpty else { throw CloudnError(coreMessage("123 云盘未返回转存任务")) }
             try await waitCopySave(base + "/get?taskID=\(taskId.urlQueryEncoded)", headers: headers)
         }
     }
@@ -272,7 +272,7 @@ extension Pan123Resolver: ShareSaver {
             guard let json = try? await callJSON(.get(url, headers: headers)) else { continue }
             if json["code"].int != 0 {
                 let msg = json["message"].string
-                if !msg.isEmpty { throw CloudnError("转存失败：\(msg)") }
+                if !msg.isEmpty { throw CloudnError(coreMessage("转存失败：%1$@", "\(msg)")) }
                 continue
             }
             let data = json["data"]
@@ -283,7 +283,7 @@ extension Pan123Resolver: ShareSaver {
                 return
             }
         }
-        throw CloudnError("转存仍在进行，请稍后到 123 云盘里查看")
+        throw CloudnError(coreMessage("转存仍在进行，请稍后到 123 云盘里查看"))
     }
 }
 
@@ -305,7 +305,7 @@ extension Pan123Resolver: DriveManager {
                 "&parentFileId=\(parent.urlQueryEncoded)&trashed=false&SearchData=&Page=1&OnlyLookAbnormalFile=0" +
                 "&event=homeListFile&operateType=1&inDirectSpace=false"
             let json = try await callJSON(.get(url, headers: authHeaders(path: path, token: token)))
-            try Self.check(json, fallback: "获取文件列表失败")
+            try Self.check(json, fallback: coreText("获取文件列表失败"))
             let data = json["data"]
             // 游标异常回吐同一页时按 fid 去重，没有新条目即停
             let page = data["InfoList"].array.map { Self.parseItem($0) }.filter { seen.insert($0.fid).inserted }
@@ -322,36 +322,36 @@ extension Pan123Resolver: DriveManager {
         let token = try await driveToken()
         let path = "/api/file/download_info"
         let json = try await callJSON(.postJSON(apiBase + path, Self.driveDownloadBody(file), headers: jsonAuthHeaders(path: path, token: token)))
-        try Self.check(json, fallback: "获取下载链接失败")
+        try Self.check(json, fallback: coreText("获取下载链接失败"))
         let raw = json["data"].string("DownloadUrl", "DownloadURL")
-        guard !raw.isEmpty else { throw CloudnError("123 云盘未返回下载链接") }
+        guard !raw.isEmpty else { throw CloudnError(coreMessage("123 云盘未返回下载链接")) }
         let real = await followRedirectURL(Self.decodeDownloadURL(raw) ?? raw)
         return DownloadLink(fileName: file.name, url: real, size: file.size, headers: ["User-Agent": Self.webUA, "Referer": Self.referer])
     }
 
     /// 123 没有独立建目录端点：上传预创建 /b/api/file/upload_request 的 type=1
     public func createFolder(_ name: String, in parentId: String) async throws {
-        try await drivePost("/b/api/file/upload_request", Self.createFolderBody(name: name, parentId: parentId), fallback: "新建文件夹失败")
+        try await drivePost("/b/api/file/upload_request", Self.createFolderBody(name: name, parentId: parentId), fallback: coreText("新建文件夹失败"))
     }
 
     public func rename(_ file: ShareFile, to name: String) async throws {
-        try await drivePost("/b/api/file/rename", Self.renameBody(fileId: file.fid, name: name), fallback: "重命名失败")
+        try await drivePost("/b/api/file/rename", Self.renameBody(fileId: file.fid, name: name), fallback: coreText("重命名失败"))
     }
 
     public func move(_ files: [ShareFile], to folderId: String) async throws {
         guard !files.isEmpty else { return }
-        try await drivePost("/b/api/file/mod_pid", Self.moveBody(fileIds: files.map(\.fid), to: folderId), fallback: "移动失败")
+        try await drivePost("/b/api/file/mod_pid", Self.moveBody(fileIds: files.map(\.fid), to: folderId), fallback: coreText("移动失败"))
     }
 
     /// 删除 = 移入回收站
     public func delete(_ files: [ShareFile]) async throws {
         guard !files.isEmpty else { return }
-        try await drivePost("/b/api/file/trash", Self.trashBody(files), fallback: "删除失败")
+        try await drivePost("/b/api/file/trash", Self.trashBody(files), fallback: coreText("删除失败"))
     }
 
     /// 随机 4 位提取码；有效期为到期的绝对时间
     public func createShare(_ files: [ShareFile], expiry: ShareExpiry) async throws -> DriveShareLink {
-        guard !files.isEmpty else { throw CloudnError("请选择要分享的文件") }
+        guard !files.isEmpty else { throw CloudnError(coreMessage("请选择要分享的文件")) }
         try expiry.require(in: shareExpiryOptions)
         let token = try await driveToken()
         let pwd = String((0..<4).map { _ in "abcdefghijkmnpqrstuvwxyz23456789".randomElement()! })
@@ -359,8 +359,8 @@ extension Pan123Resolver: DriveManager {
         let path = "/b/api/share/create"
         let body = Self.shareCreateBody(fileIds: files.map(\.fid), name: name, pwd: pwd, expiration: Self.shareExpiration(expiry))
         let json = try await callJSON(.postJSON(apiBase + path, body, headers: jsonAuthHeaders(path: path, token: token)))
-        try Self.check(json, fallback: "创建分享失败")
-        guard let url = Self.shareURL(from: json["data"]) else { throw CloudnError("创建分享失败：未返回 ShareKey") }
+        try Self.check(json, fallback: coreText("创建分享失败"))
+        guard let url = Self.shareURL(from: json["data"]) else { throw CloudnError(coreMessage("创建分享失败：未返回 ShareKey")) }
         return DriveShareLink(url: url, pwd: pwd)
     }
 
@@ -492,7 +492,7 @@ extension Pan123Resolver: DriveUploader {
                 if urls[n] == nil {
                     urls.merge(try await presignedURLs(session, from: n, to: min(n + 10, count + 1), single: count == 1, token: token)) { $1 }
                 }
-                guard let url = urls[n] else { throw CloudnError("123 云盘未返回第 \(n) 片的上传地址") }
+                guard let url = urls[n] else { throw CloudnError(coreMessage("123 云盘未返回第 %1$@ 片的上传地址", "\(n)")) }
                 let base = sent
                 let r = try await client.upload(HTTPRequest(url: url, method: "PUT", headers: [("Content-Type", "application/octet-stream")]),
                                                 body: .file(file, offset: part.offset, length: part.length)) { done in
@@ -500,7 +500,7 @@ extension Pan123Resolver: DriveUploader {
                 }
                 if r.isSuccess { break }
                 attempt += 1
-                guard attempt < 3 else { throw CloudnError("123 云盘分片上传失败（HTTP \(r.status)）") }
+                guard attempt < 3 else { throw CloudnError(coreMessage("123 云盘分片上传失败（HTTP %1$@）", "\(r.status)")) }
                 urls[n] = nil
             }
             sent += part.length
@@ -518,7 +518,7 @@ extension Pan123Resolver: DriveUploader {
 
     private func uploadCall(_ path: String, _ body: [String: Any], token: String) async throws -> JSON {
         let json = try await callJSON(.postJSON(apiBase + path, body, headers: jsonAuthHeaders(path: path, token: token)))
-        try Self.check(json, fallback: "上传失败")
+        try Self.check(json, fallback: coreText("上传失败"))
         return json
     }
 

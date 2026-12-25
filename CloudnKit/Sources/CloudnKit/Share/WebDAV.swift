@@ -129,13 +129,13 @@ public final class WebDAVResolver: ShareResolver, @unchecked Sendable {
     }
 
     public func openSession(_ share: ParsedShare, pwd: String?) async throws -> ShareSession {
-        throw CloudnError("WebDAV 没有分享链接，请在「我的网盘」里浏览")
+        throw CloudnError(coreMessage("WebDAV 没有分享链接，请在「我的网盘」里浏览"))
     }
 
     public func list(_ session: ShareSession, dirId: String) async throws -> [ShareFile] { [] }
 
     public func downloadLink(_ session: ShareSession, file: ShareFile) async throws -> DownloadLink {
-        throw CloudnError("WebDAV 没有分享链接，请在「我的网盘」里下载")
+        throw CloudnError(coreMessage("WebDAV 没有分享链接，请在「我的网盘」里下载"))
     }
 
     // MARK: 请求
@@ -216,15 +216,15 @@ public final class WebDAVResolver: ShareResolver, @unchecked Sendable {
 
     static func statusError(_ status: Int, action: String) -> CloudnError {
         switch status {
-        case 401: return CloudnError("WebDAV 账号或密码错误，请重新登录")
-        case 403: return CloudnError("没有权限\(action)")
-        case 404: return CloudnError("文件不存在或已被删除")
-        case 405: return CloudnError("服务器不允许\(action)（可能已存在同名文件）")
-        case 409: return CloudnError("目标文件夹不存在")
-        case 412: return CloudnError("目标位置已有同名文件")
-        case 423: return CloudnError("文件已被锁定")
-        case 507: return CloudnError("WebDAV 空间不足")
-        default: return CloudnError("\(action)失败（HTTP \(status)）")
+        case 401: return CloudnError(coreMessage("WebDAV 账号或密码错误，请重新登录"))
+        case 403: return CloudnError(coreMessage("没有权限%1$@", "\(action)"))
+        case 404: return CloudnError(coreMessage("文件不存在或已被删除"))
+        case 405: return CloudnError(coreMessage("服务器不允许%1$@（可能已存在同名文件）", "\(action)"))
+        case 409: return CloudnError(coreMessage("目标文件夹不存在"))
+        case 412: return CloudnError(coreMessage("目标位置已有同名文件"))
+        case 423: return CloudnError(coreMessage("文件已被锁定"))
+        case 507: return CloudnError(coreMessage("WebDAV 空间不足"))
+        default: return CloudnError(coreMessage("%1$@失败（HTTP %2$@）", "\(action)", "\(status)"))
         }
     }
 
@@ -233,8 +233,8 @@ public final class WebDAVResolver: ShareResolver, @unchecked Sendable {
                               headers: headers(cred, [("Depth", depth), ("Content-Type", "application/xml; charset=utf-8")]),
                               body: Data(body.utf8))
         let r = try await client.send(req)
-        guard r.status == 207 || r.status == 200 else { throw Self.statusError(r.status, action: "读取目录") }
-        guard let entries = WebDAVMultistatus.parse(r.body) else { throw CloudnError("服务器返回的不是 WebDAV 目录") }
+        guard r.status == 207 || r.status == 200 else { throw Self.statusError(r.status, action: coreText("读取目录")) }
+        guard let entries = WebDAVMultistatus.parse(r.body) else { throw CloudnError(coreMessage("服务器返回的不是 WebDAV 目录")) }
         return entries
     }
 
@@ -303,7 +303,7 @@ extension WebDAVResolver: DriveManager {
     /// 文件地址 + Basic 认证头。Alist / OpenList 的 /dav 会 302 到真实存储：先不跟随跳转 HEAD 一次取 Location，
     /// 跳到别的主机时不再带认证头（直链自带签名）
     public func driveDownloadLink(_ file: ShareFile) async throws -> DownloadLink {
-        guard !file.isDirectory else { throw CloudnError("文件夹不能直接下载") }
+        guard !file.isDirectory else { throw CloudnError(coreMessage("文件夹不能直接下载")) }
         let cred = try await credential()
         let url = Self.resourceURL(cred, path: file.fid)
         var headers = ["User-Agent": Self.userAgent]
@@ -311,8 +311,8 @@ extension WebDAVResolver: DriveManager {
         // 用 HEAD 探测：不支持 Range 的服务端对 GET 会回整个文件
         let probe = HTTPRequest(url: url, method: "HEAD", headers: self.headers(cred), followRedirects: false, timeout: 20)
         if let r = try? await client.send(probe) {
-            if r.status == 401 { throw Self.statusError(401, action: "下载") }
-            if r.status == 404 { throw Self.statusError(404, action: "下载") }
+            if r.status == 401 { throw Self.statusError(401, action: coreText("下载")) }
+            if r.status == 404 { throw Self.statusError(404, action: coreText("下载")) }
             if [301, 302, 303, 307, 308].contains(r.status), let location = r.header("location")?.nilIfBlank,
                let target = URL(string: location, relativeTo: URL(string: url))?.absoluteURL.absoluteString {
                 if URL(string: target)?.host?.lowercased() != URL(string: url)?.host?.lowercased() {
@@ -327,14 +327,14 @@ extension WebDAVResolver: DriveManager {
     public func createFolder(_ name: String, in parentId: String) async throws {
         let cred = try await credential()
         let path = Self.join(parentId.isEmpty ? "/" : parentId, name)
-        try await perform(cred, method: "MKCOL", url: Self.resourceURL(cred, path: path, directory: true), action: "新建文件夹")
+        try await perform(cred, method: "MKCOL", url: Self.resourceURL(cred, path: path, directory: true), action: coreText("新建文件夹"))
     }
 
     public func rename(_ file: ShareFile, to name: String) async throws {
         let cred = try await credential()
         let dest = Self.join(Self.parentPath(file.fid), name)
         guard dest != file.fid else { return }
-        try await moveItem(cred, from: file.fid, isDirectory: file.isDirectory, to: dest, action: "重命名")
+        try await moveItem(cred, from: file.fid, isDirectory: file.isDirectory, to: dest, action: coreText("重命名"))
     }
 
     public func move(_ files: [ShareFile], to folderId: String) async throws {
@@ -343,14 +343,14 @@ extension WebDAVResolver: DriveManager {
         for file in files {
             let dest = Self.join(target, file.name)
             guard dest != file.fid else { continue }
-            try await moveItem(cred, from: file.fid, isDirectory: file.isDirectory, to: dest, action: "移动")
+            try await moveItem(cred, from: file.fid, isDirectory: file.isDirectory, to: dest, action: coreText("移动"))
         }
     }
 
     public func delete(_ files: [ShareFile]) async throws {
         let cred = try await credential()
         for file in files {
-            try await perform(cred, method: "DELETE", url: Self.resourceURL(cred, path: file.fid, directory: file.isDirectory), action: "删除")
+            try await perform(cred, method: "DELETE", url: Self.resourceURL(cred, path: file.fid, directory: file.isDirectory), action: coreText("删除"))
         }
     }
 
@@ -382,7 +382,7 @@ extension WebDAVResolver: DriveUploader {
         let r = try await client.upload(req, body: .file(file, offset: 0, length: size)) { sent in
             progress(.uploading, size > 0 ? Double(sent) / Double(size) : 1)
         }
-        guard (200..<300).contains(r.status) else { throw Self.statusError(r.status, action: "上传") }
+        guard (200..<300).contains(r.status) else { throw Self.statusError(r.status, action: coreText("上传")) }
         progress(.finishing, 1)
     }
 }

@@ -6,17 +6,17 @@ import Foundation
 
 extension XunleiResolver: DriveOfflineDownloader {
     public var offlineSchemes: [String] { ["magnet:", "http", "ed2k:", "ftp:", "thunder:"] }
-    public var offlineNote: String { "支持磁力、电驴与网址链接。每日添加次数与下载速度受迅雷会员等级限制" }
+    public var offlineNote: String { coreText("支持磁力、电驴与网址链接。每日添加次数与下载速度受迅雷会员等级限制") }
 
     public func addOfflineTask(_ url: String, to folderId: String) async throws -> String? {
         let link = url.trimmed
-        guard !link.isEmpty else { throw CloudnError("链接无效") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("链接无效")) }
         let id = try await driveIdentity()
         let data = try await pan("POST:/drive/v1/files", url: panBase + "/drive/v1/files",
                                  body: Self.offlineAddBody(url: link, parent: Self.driveParent(folderId)), identity: id)
         let task = data["task"]
         if task["phase"].string == "PHASE_TYPE_ERROR" {
-            throw CloudnError(task["message"].string.nilIfBlank ?? "迅雷离线任务创建失败")
+            throw CloudnError(task["message"].string.nilIfBlank ?? coreText("迅雷离线任务创建失败"))
         }
         return task.string("name", "file_name").nilIfBlank ?? data["file"]["name"].string.nilIfBlank
     }
@@ -68,7 +68,7 @@ extension XunleiResolver: DriveOfflineDownloader {
             let state: OfflineTaskState
             switch t["phase"].string {
             case "PHASE_TYPE_COMPLETE": state = .done
-            case "PHASE_TYPE_ERROR": state = .failed(t["message"].string.nilIfBlank ?? "下载失败")
+            case "PHASE_TYPE_ERROR": state = .failed(t["message"].string.nilIfBlank ?? coreText("下载失败"))
             case "PHASE_TYPE_RUNNING": state = .running
             default: state = .waiting
             }

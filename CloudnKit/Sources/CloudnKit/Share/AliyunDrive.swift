@@ -74,7 +74,7 @@ extension AliyunResolver {
         if let cached = await driveCache.get(access) { return cached }
         let json = try await userInfo(access: access)
         let userId = json["user_id"].string
-        guard !userId.isEmpty, let sig = await driveCache.signature(userId) else { throw CloudnError("阿里云盘账号信息获取失败") }
+        guard !userId.isEmpty, let sig = await driveCache.signature(userId) else { throw CloudnError(coreMessage("阿里云盘账号信息获取失败")) }
         var account = DriveAccount(userId: userId, backupDrive: json.string("backup_drive_id", "default_drive_id"),
                                    resourceDrive: json["resource_drive_id"].string, deviceId: sig.deviceId,
                                    signature: sig.signature, publicKey: sig.publicKey)
@@ -95,7 +95,7 @@ extension AliyunResolver {
             if !json["resource_drive_id"].string.isEmpty { return json }
             if fallback == nil { fallback = json }
         }
-        guard let fallback else { throw CloudnError("阿里云盘账号信息获取失败，请到「我的」页重新登录") }
+        guard let fallback else { throw CloudnError(coreMessage("阿里云盘账号信息获取失败，请到「我的」页重新登录")) }
         return fallback
     }
 
@@ -122,7 +122,7 @@ extension AliyunResolver {
                                    "refreshToken": cred.refreshToken]
         let json = try await rawDriveCall("/users/v1/users/device/create_session", body, access: access, account: account)
         if json.has("success"), !json["success"].bool {
-            throw CloudnError("阿里云盘设备会话创建失败：\(json["errorMessage"].string.nilIfBlank ?? json["message"].string)")
+            throw CloudnError(coreMessage("阿里云盘设备会话创建失败：%1$@", "\(json["errorMessage"].string.nilIfBlank ?? json["message"].string)"))
         }
     }
 
@@ -136,14 +136,14 @@ extension AliyunResolver {
         let r = try await client.send(.postJSON(host + path, body, headers: headers))
         // 删除 / 改名等成功时可能是 204 空响应
         if r.isSuccess && r.body.isEmpty { return JSON([String: Any]()) }
-        guard let json = r.json else { throw CloudnError("阿里云盘响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json else { throw CloudnError(coreMessage("阿里云盘响应解析失败（HTTP %1$@）", "\(r.status)")) }
         let code = json["code"].string
         if r.isSuccess && code.isEmpty { return json }
         if ["DeviceSessionSignatureInvalid", "UserDeviceOffline", "UserDeviceIllegality"].contains(code) {
-            throw CloudnError("阿里云盘设备会话已失效", code: Self.deviceSessionInvalid)
+            throw CloudnError(coreMessage("阿里云盘设备会话已失效"), code: Self.deviceSessionInvalid)
         }
         if code == "PreHashMatched" { return json }
-        throw Self.error(json, status: r.status, fallback: "请求失败")
+        throw Self.error(json, status: r.status, fallback: coreText("请求失败"))
     }
 }
 
@@ -168,7 +168,7 @@ extension AliyunResolver: ShareSaver {
                  "headers": ["Content-Type": "application/json"], "id": "\(i)", "method": "POST", "url": "/file/copy"]
             }
             let json = try await driveCall("/adrive/v4/batch", ["requests": requests, "resource": "file"], shareToken: shareToken)
-            try Self.checkBatch(json, action: "转存")
+            try Self.checkBatch(json, action: coreText("转存"))
         }
     }
 
@@ -177,7 +177,7 @@ extension AliyunResolver: ShareSaver {
         let failed = json["responses"].array.filter { $0["status"].int >= 400 || $0["status"].int == 0 }
         guard let first = failed.first else { return }
         let message = first["body"]["message"].string.nilIfBlank ?? first["body"]["code"].string
-        throw CloudnError("阿里云盘\(action)失败\(failed.count > 1 ? "（\(failed.count) 项）" : "")\(message.isEmpty ? "" : "：\(message)")")
+        throw CloudnError(coreMessage("阿里云盘%1$@失败%2$@%3$@", "\(action)", "\(failed.count > 1 ? coreText("（%1$@ 项）", "\(failed.count)") : "")", "\(message.isEmpty ? "" : "：\(message)")"))
     }
 }
 
@@ -215,10 +215,10 @@ extension AliyunResolver: DriveManager {
     }
 
     public func driveDownloadLink(_ file: ShareFile) async throws -> DownloadLink {
-        guard !file.isDirectory, let (drive, id) = Self.split(file.fid) else { throw CloudnError("文件夹无法直接下载") }
+        guard !file.isDirectory, let (drive, id) = Self.split(file.fid) else { throw CloudnError(coreMessage("文件夹无法直接下载")) }
         let json = try await driveCall("/v2/file/get_download_url", ["drive_id": drive, "file_id": id, "expire_sec": 14400])
         let url = json.string("url", "download_url")
-        guard !url.isEmpty else { throw CloudnError("阿里云盘未返回下载地址") }
+        guard !url.isEmpty else { throw CloudnError(coreMessage("阿里云盘未返回下载地址")) }
         let size = json["size"].int64 > 0 ? json["size"].int64 : file.size
         return DownloadLink(fileName: file.name, url: url, size: size, headers: ["User-Agent": Self.ua, "Referer": Self.webSite + "/"])
     }
@@ -231,7 +231,7 @@ extension AliyunResolver: DriveManager {
     }
 
     public func rename(_ file: ShareFile, to name: String) async throws {
-        guard let (drive, id) = Self.split(file.fid), id != "root" else { throw CloudnError("资源库和备份盘不能重命名") }
+        guard let (drive, id) = Self.split(file.fid), id != "root" else { throw CloudnError(coreMessage("资源库和备份盘不能重命名")) }
         _ = try await driveCall("/v3/file/update", ["check_name_mode": "refuse", "drive_id": drive, "file_id": id, "name": name])
     }
 
@@ -250,7 +250,7 @@ extension AliyunResolver: DriveManager {
 
     private func batch(_ files: [ShareFile], url: String, action: String, body: (String, String) -> [String: Any]) async throws {
         let items = files.compactMap { Self.split($0.fid) }
-        guard !items.contains(where: { $0.file == "root" }) else { throw CloudnError("资源库和备份盘本身不能\(action)") }
+        guard !items.contains(where: { $0.file == "root" }) else { throw CloudnError(coreMessage("资源库和备份盘本身不能%1$@", "\(action)")) }
         guard !items.isEmpty else { return }
         for start in stride(from: 0, to: items.count, by: 100) {
             let chunk = items[start..<min(start + 100, items.count)]
@@ -265,14 +265,14 @@ extension AliyunResolver: DriveManager {
     /// 不带提取码的分享；有效期为 UTC 时间点，空串为永久。同一个分享只能包含同一个盘里的文件
     public func createShare(_ files: [ShareFile], expiry: ShareExpiry) async throws -> DriveShareLink {
         let items = files.compactMap { Self.split($0.fid) }
-        guard let drive = items.first?.drive else { throw CloudnError("请选择要分享的文件") }
-        guard items.allSatisfy({ $0.drive == drive }) else { throw CloudnError("资源库和备份盘里的文件不能放在同一个分享里") }
+        guard let drive = items.first?.drive else { throw CloudnError(coreMessage("请选择要分享的文件")) }
+        guard items.allSatisfy({ $0.drive == drive }) else { throw CloudnError(coreMessage("资源库和备份盘里的文件不能放在同一个分享里")) }
         try expiry.require(in: shareExpiryOptions)
         let body: [String: Any] = ["drive_id": drive, "file_id_list": items.map(\.file), "share_pwd": "",
                                    "expiration": Self.expiration(expiry, now: Date()), "sync_to_homepage": false]
         let json = try await driveCall("/adrive/v2/share_link/create", body)
         let url = json.string("share_url", "full_share_url")
-        guard !url.isEmpty else { throw CloudnError("阿里云盘创建分享失败") }
+        guard !url.isEmpty else { throw CloudnError(coreMessage("阿里云盘创建分享失败")) }
         return DriveShareLink(url: url, pwd: json["share_pwd"].string)
     }
 
@@ -323,7 +323,7 @@ extension AliyunResolver: DriveUploader {
             }
         }
         let fileId = created["file_id"].string, uploadId = created["upload_id"].string
-        guard !fileId.isEmpty else { throw CloudnError("阿里云盘创建上传任务失败") }
+        guard !fileId.isEmpty else { throw CloudnError(coreMessage("阿里云盘创建上传任务失败")) }
         if created["rapid_upload"].bool || created["exist"].bool { progress(.finishing, 1); return }
         var urls: [Int: String] = [:]
         for p in created["part_info_list"].array { urls[p["part_number"].int] = p["upload_url"].string }
@@ -347,7 +347,7 @@ extension AliyunResolver: DriveUploader {
                 attempt += 1
                 // 上传地址约 1 小时过期：换新地址再传这一片
                 guard attempt < 3, r.status == 403 || r.status == 400 else {
-                    throw CloudnError("阿里云盘上传分片失败（HTTP \(r.status)）\(Self.ossError(r.text))")
+                    throw CloudnError(coreMessage("阿里云盘上传分片失败（HTTP %1$@）%2$@", "\(r.status)", "\(Self.ossError(r.text))"))
                 }
                 urls[number] = ""
             }
@@ -362,7 +362,7 @@ extension AliyunResolver: DriveUploader {
         let json = try await driveCall("/v2/file/get_upload_url",
                                        ["drive_id": drive, "file_id": fileId, "upload_id": uploadId, "part_info_list": [["part_number": part]]])
         let url = json["part_info_list"][0]["upload_url"].string
-        guard !url.isEmpty else { throw CloudnError("阿里云盘上传地址获取失败") }
+        guard !url.isEmpty else { throw CloudnError(coreMessage("阿里云盘上传地址获取失败")) }
         return url
     }
 

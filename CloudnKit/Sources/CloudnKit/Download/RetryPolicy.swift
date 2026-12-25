@@ -71,7 +71,7 @@ public enum DiskSpace {
     /// 需要的空间超过剩余空间时返回错误说明；任一方未知（≤ 0 / nil）时不拦
     public static func shortage(needed: Int64, available: Int64?) -> String? {
         guard needed > 0, let available, available >= 0, needed > available else { return nil }
-        return "存储空间不足：需要约 \(ByteFormat.string(needed))，剩余 \(ByteFormat.string(available))"
+        return coreText("存储空间不足：需要约 %1$@，剩余 %2$@", "\(ByteFormat.string(needed))", "\(ByteFormat.string(available))")
     }
 
     /// 不够时抛出 TransferError
@@ -81,7 +81,7 @@ public enum DiskSpace {
     }
 
     /// 下载途中写满时的说明
-    public static let writeFailedMessage = "存储空间不足，写入失败：请清理空间后继续"
+    public static var writeFailedMessage: String { coreText("存储空间不足，写入失败：请清理空间后继续") }
 
     /// 写盘出错是否因为空间不足（ENOSPC / 配额用完 / Cocoa 的空间不足错误，包括包在 underlying 里的）
     public static func isOutOfSpace(_ error: Error) -> Bool {

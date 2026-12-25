@@ -22,7 +22,21 @@ public struct AppRelease: Equatable, Sendable, Identifiable {
 
 /// 检查更新：读取 GitHub 仓库的最新正式版，与当前版本号比较
 public enum UpdateChecker {
-    public static let repository = "mengangs/Cloudn"
+    private static let upstreamRepository = "mengangs/Cloudn"
+
+    public static let repository: String = {
+        guard let candidate = Bundle.main.object(forInfoDictionaryKey: "CloudnReleaseRepository") as? String,
+              candidate.range(of: #"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"#, options: .regularExpression) != nil
+        else { return upstreamRepository }
+        return candidate
+    }()
+
+    public static var sideloadSourceURL: String {
+        if repository == upstreamRepository {
+            return "https://raw.githubusercontent.com/\(repository)/main/altstore.json"
+        }
+        return "https://github.com/\(repository)/releases/latest/download/altstore.json"
+    }
 
     /// 有更新返回新版本，已是最新返回 nil。includePrerelease 为 true 时预发布版也算
     public static func check(current: String, includePrerelease: Bool = false, client: HTTPClient = .shared,
@@ -32,14 +46,14 @@ public enum UpdateChecker {
         let path = includePrerelease ? "releases?per_page=20" : "releases/latest"
         let r = try await client.send(.get("\(apiBase)/repos/\(repository)/\(path)", headers: headers))
         if r.status == 404 { return nil }   // 还没有发布过正式版
-        guard r.isSuccess, let json = r.json else { throw CloudnError("检查更新失败（HTTP \(r.status)）") }
+        guard r.isSuccess, let json = r.json else { throw CloudnError(coreMessage("检查更新失败（HTTP %1$@）", "\(r.status)")) }
         let release: AppRelease?
         if json.isArray {
             release = newest(json.array.filter { !$0["draft"].bool }.map(parse), includePrerelease: includePrerelease)
         } else if json.isObject {
             release = parse(json)
         } else {
-            throw CloudnError("检查更新失败：响应格式异常")
+            throw CloudnError(coreMessage("检查更新失败：响应格式异常"))
         }
         guard let release, isNewer(release.version, than: current) else { return nil }
         return release

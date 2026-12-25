@@ -23,14 +23,14 @@ extension BilibiliParser {
         if pages.count > 1 && !explicitPage {
             let title = data["title"].string
             return BiliCollection(title: title.isEmpty ? nil : title,
-                                  notice: "该视频共 \(pages.count) 个分 P，可在列表里选择要下载的分 P；直接下载的是 P1",
+                                  notice: coreText("该视频共 %1$@ 个分 P，可在列表里选择要下载的分 P；直接下载的是 P1", "\(pages.count)"),
                                   entries: pages)
         }
         let season = seasonEntries(data)
         if season.count > 1 {
             let name = data["ugc_season"]["title"].string
             let label = name.isEmpty ? "合集" : "合集「\(name)」"
-            return BiliCollection(title: nil, notice: "该视频属于\(label)，共 \(season.count) 个视频，可在列表里选择下载",
+            return BiliCollection(title: nil, notice: coreText("该视频属于%1$@，共 %2$@ 个视频，可在列表里选择下载", "\(label)", "\(season.count)"),
                                   entries: season)
         }
         return .empty
@@ -92,7 +92,7 @@ extension BilibiliParser {
         if let key = await BilibiliWbi.cache.mixinKey(headers: headers) {
             query = BilibiliWbi.sign(params, mixinKey: key, timestamp: Int(Date().timeIntervalSince1970))
         }
-        guard let json = try? await VideoHTTP.getJSON("\(Self.subtitleListURL)?\(query)", headers: headers, what: "B站字幕列表"),
+        guard let json = try? await VideoHTTP.getJSON("\(Self.subtitleListURL)?\(query)", headers: headers, what: coreText("B站字幕列表")),
               json["code"].int == 0 else { return [] }
         return Self.subtitleTracks(json)
     }
@@ -111,7 +111,7 @@ extension BilibiliParser {
             let isAI = lan.hasPrefix("ai-")
             var name = s["lan_doc"].string.trimmed
             if name.isEmpty { name = lan }
-            if isAI && !name.contains("自动") && !name.contains("AI") { name += "（AI 生成）" }
+            if isAI && !name.contains("自动") && !name.contains("AI") { name += coreText("（AI 生成）") }
             let track = SubtitleTrack(name: name, language: lan, url: url, format: .biliJSON, headers: headers, automatic: isAI)
             if isAI {
                 automatic.append(track)
@@ -187,7 +187,7 @@ enum BilibiliWbi {
 
         func mixinKey(headers: [String: String]) async -> String? {
             if let cached = current() { return cached }
-            guard let json = try? await VideoHTTP.getJSON(BilibiliParser.navURL, headers: headers, what: "B站 WBI 密钥") else { return nil }
+            guard let json = try? await VideoHTTP.getJSON(BilibiliParser.navURL, headers: headers, what: coreText("B站 WBI 密钥")) else { return nil }
             let img = BilibiliWbi.key(fromURL: json["data"]["wbi_img"]["img_url"].string)
             let sub = BilibiliWbi.key(fromURL: json["data"]["wbi_img"]["sub_url"].string)
             guard !img.isEmpty, !sub.isEmpty else { return nil }

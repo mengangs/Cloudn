@@ -29,7 +29,7 @@ extension YouTubeParser {
             seen.insert(key)
             var name = text(t["name"]).trimmed
             if name.isEmpty { name = language }
-            if isAuto && !name.lowercased().contains("auto") && !name.contains("自动") { name += "（自动生成）" }
+            if isAuto && !name.lowercased().contains("auto") && !name.contains("自动") { name += coreText("（自动生成）") }
             let track = SubtitleTrack(name: name, language: language, url: captionURL(base), format: .vtt,
                                       headers: mediaHeaders, automatic: isAuto)
             if isAuto {
@@ -85,9 +85,9 @@ extension YouTubeParser {
 
     func parsePlaylist(_ link: DetectedVideoLink) async throws -> VideoParseResult {
         let id = link.id.nilIfBlank ?? Self.playlistID(from: link.url) ?? ""
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法从链接中识别 YouTube 播放列表 ID") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法从链接中识别 YouTube 播放列表 ID")) }
         if Self.isMixPlaylist(id) {
-            throw VideoParseError(.unsupported, "YouTube 合辑（Mix）是按观看记录动态生成的，无法整体下载，请复制其中单个视频的链接")
+            throw VideoParseError(.unsupported, coreMessage("YouTube 合辑（Mix）是按观看记录动态生成的，无法整体下载，请复制其中单个视频的链接"))
         }
 
         let first = try await browse(["browseId": "VL" + id], visitorData: "")
@@ -135,15 +135,15 @@ extension YouTubeParser {
         }
         let truncated = entries.count >= Self.playlistLimit && (entries.count > Self.playlistLimit || !token.isEmpty)
         if entries.count > Self.playlistLimit { entries = Array(entries.prefix(Self.playlistLimit)) }
-        guard !entries.isEmpty else { throw VideoParseError(.unsupported, "这个 YouTube 播放列表里没有可下载的视频") }
+        guard !entries.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这个 YouTube 播放列表里没有可下载的视频")) }
 
         var notice = ""
         if stopped {
-            notice = "已停止加载，列出了已获取的 \(entries.count) 个视频"
+            notice = coreText("已停止加载，列出了已获取的 %1$@ 个视频", "\(entries.count)")
         } else if truncated {
-            notice = "播放列表较长，只列出了前 \(Self.playlistLimit) 个视频"
+            notice = coreText("播放列表较长，只列出了前 %1$@ 个视频", "\(Self.playlistLimit)")
         } else if incomplete {
-            notice = "播放列表后面的部分加载失败，只列出了 \(entries.count) 个视频"
+            notice = coreText("播放列表后面的部分加载失败，只列出了 %1$@ 个视频", "\(entries.count)")
         }
         let info = Self.playlistInfo(first)
         let title = info.title.isEmpty ? "YouTube 播放列表 \(id)" : info.title
@@ -158,12 +158,12 @@ extension YouTubeParser {
         let r = try await OverseasHTTP.send(.postJSON(Self.browseAPI, body, headers: headers.sortedPairs), site: "YouTube")
         if r.isSuccess, let json = r.json { return json }
         switch r.status {
-        case 429: throw VideoParseError(.blocked, "YouTube 请求过于频繁（HTTP 429）")
+        case 429: throw VideoParseError(.blocked, coreMessage("YouTube 请求过于频繁（HTTP 429）"))
         case 400, 404:
             if let json = r.json, let error = Self.alertError(json) { throw error }
-            throw VideoParseError(.notFound, "YouTube 播放列表不存在或不可见（HTTP \(r.status)）")
-        case 403: throw VideoParseError(.unknown, "YouTube 拒绝了请求（HTTP 403），所在网络的 IP 可能被风控，可更换代理节点后重试")
-        default: throw VideoParseError(.unknown, "YouTube 播放列表接口请求失败（HTTP \(r.status)）")
+            throw VideoParseError(.notFound, coreMessage("YouTube 播放列表不存在或不可见（HTTP %1$@）", "\(r.status)"))
+        case 403: throw VideoParseError(.unknown, coreMessage("YouTube 拒绝了请求（HTTP 403），所在网络的 IP 可能被风控，可更换代理节点后重试"))
+        default: throw VideoParseError(.unknown, coreMessage("YouTube 播放列表接口请求失败（HTTP %1$@）", "\(r.status)"))
         }
     }
 
@@ -391,7 +391,7 @@ extension YouTubeParser {
                 guard a["type"].string.uppercased() == "ERROR" else { continue }
                 let message = text(a["text"]).trimmed
                 let suffix = message.isEmpty ? "" : "（\(message)）"
-                return VideoParseError(.notFound, "YouTube 播放列表不存在、已删除或为私享\(suffix)")
+                return VideoParseError(.notFound, coreMessage("YouTube 播放列表不存在、已删除或为私享%1$@", "\(suffix)"))
             }
         }
         return nil

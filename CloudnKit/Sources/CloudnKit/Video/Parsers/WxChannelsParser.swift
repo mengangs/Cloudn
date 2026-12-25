@@ -27,7 +27,7 @@ struct WxChannelsParser: VideoParser {
         guard !cookie.trimmed.isEmpty else { throw VideoParseError(.unsupported, Self.needLogin) }
         let fromLink: String? = link.id.nilIfBlank
         guard let shareID = fromLink ?? Self.shareID(in: link.url) else {
-            throw VideoParseError(.unsupported, "不支持的微信视频号链接")
+            throw VideoParseError(.unsupported, coreMessage("不支持的微信视频号链接"))
         }
 
         // 1. 元宝解析分享链接
@@ -36,10 +36,10 @@ struct WxChannelsParser: VideoParser {
         let data = try Self.yuanbaoData(status: yr.status, json: yr.json)
         let playable = data["playable_url"].string
         guard !data["wx_export_id"].string.isEmpty, !playable.isEmpty else {
-            throw VideoParseError(.notFound, "微信视频号视频不存在或已删除")
+            throw VideoParseError(.notFound, coreMessage("微信视频号视频不存在或已删除"))
         }
         guard let params = Self.playableParams(playable) else {
-            throw VideoParseError(.unknown, "无法获取视频号视频信息")
+            throw VideoParseError(.unknown, coreMessage("无法获取视频号视频信息"))
         }
 
         // 2. finder-preview 取视频详情
@@ -51,8 +51,8 @@ struct WxChannelsParser: VideoParser {
             ("Referer", playable)
         ]
         let fr = try await VideoHTTP.send(.postJSON(feedURL, body, headers: headers))
-        try VideoHTTP.requireSuccess(fr, "视频号详情")
-        guard let feedJSON = fr.json else { throw VideoParseError(.unknown, "视频号详情返回的不是合法 JSON") }
+        try VideoHTTP.requireSuccess(fr, coreText("视频号详情"))
+        guard let feedJSON = fr.json else { throw VideoParseError(.unknown, coreMessage("视频号详情返回的不是合法 JSON")) }
         let feed = try Self.feedData(feedJSON)
         return try Self.buildResult(feed: feed, yuanbao: data, shareID: shareID)
     }
@@ -112,8 +112,8 @@ struct WxChannelsParser: VideoParser {
     static func yuanbaoData(status: Int, json: JSON?) throws -> JSON {
         if status == 401 { throw VideoParseError(.unsupported, expired) }
         guard let json, json.isObject else {
-            if !(200..<300).contains(status) { throw VideoParseError(.unknown, "腾讯元宝解析请求失败（HTTP \(status)）") }
-            throw VideoParseError(.unknown, "腾讯元宝返回的不是合法 JSON")
+            if !(200..<300).contains(status) { throw VideoParseError(.unknown, coreMessage("腾讯元宝解析请求失败（HTTP %1$@）", "\(status)")) }
+            throw VideoParseError(.unknown, coreMessage("腾讯元宝返回的不是合法 JSON"))
         }
         let error = json["error"]
         // 与 Python 的真值判断一致：null / 空对象 / 空串都当没有错误
@@ -122,12 +122,12 @@ struct WxChannelsParser: VideoParser {
             if error["code"].string == "20000" { throw VideoParseError(.unsupported, expired) }
             let message = error["message"].string
             let detail = message.isEmpty ? error.string : message
-            throw VideoParseError(.unknown, "腾讯元宝解析失败：\(detail.isEmpty ? "未知错误" : detail)")
+            throw VideoParseError(.unknown, coreMessage("腾讯元宝解析失败：%1$@", "\(detail.isEmpty ? coreText("未知错误") : detail)"))
         }
-        if !(200..<300).contains(status) { throw VideoParseError(.unknown, "腾讯元宝解析请求失败（HTTP \(status)）") }
+        if !(200..<300).contains(status) { throw VideoParseError(.unknown, coreMessage("腾讯元宝解析请求失败（HTTP %1$@）", "\(status)")) }
         if !json.has("code") || json["code"].int != 0 {
             let message = json.string("message", "msg")
-            throw VideoParseError(.unknown, message.isEmpty ? "微信视频号解析失败" : "微信视频号解析失败：\(message)")
+            throw VideoParseError(.unknown, message.isEmpty ? coreText("微信视频号解析失败") : coreText("微信视频号解析失败：%1$@", "\(message)"))
         }
         return json["data"]
     }
@@ -140,9 +140,9 @@ struct WxChannelsParser: VideoParser {
         let errorText = parts.joined(separator: " ").trimmed
         if !json.has("errCode") || json["errCode"].int != 0 {
             let message = json["errMsg"].string
-            throw VideoParseError(.unknown, message.isEmpty ? "微信视频号解析失败" : "微信视频号解析失败：\(stripHTML(message))")
+            throw VideoParseError(.unknown, message.isEmpty ? coreText("微信视频号解析失败") : coreText("微信视频号解析失败：%1$@", "\(stripHTML(message))"))
         }
-        if !errorText.isEmpty { throw VideoParseError(.unknown, "微信视频号：\(errorText)") }
+        if !errorText.isEmpty { throw VideoParseError(.unknown, coreMessage("微信视频号：%1$@", "\(errorText)")) }
         return data
     }
 
@@ -220,7 +220,7 @@ struct WxChannelsParser: VideoParser {
         if !variants.isEmpty {
             medias += DomesticVariant.medias(variants, base: base, headers: headers)
             if !decodeKey(info).isEmpty {
-                notice = "这条视频号视频返回了加密密钥，下载的文件可能需要解密后才能播放"
+                notice = coreText("这条视频号视频返回了加密密钥，下载的文件可能需要解密后才能播放")
             }
         } else {
             let images = imageURLs(info)
@@ -230,7 +230,7 @@ struct WxChannelsParser: VideoParser {
                 medias.append(VideoMedia(url: u, kind: .image, fileName: name, headers: headers))
             }
         }
-        guard !medias.isEmpty else { throw VideoParseError(.unsupported, "暂不支持该类型的视频号内容（没有可下载的图片或视频）") }
+        guard !medias.isEmpty else { throw VideoParseError(.unsupported, coreMessage("暂不支持该类型的视频号内容（没有可下载的图片或视频）")) }
 
         return VideoParseResult(platform: .wxchannels, title: title.isEmpty ? "微信视频号_\(shareID)" : title, author: author,
                                 avatar: avatar, cover: cover, text: desc, timestamp: info["createtime"].int64,

@@ -11,18 +11,18 @@ struct HuyaParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let id = link.id
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法识别虎牙视频链接") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法识别虎牙视频链接")) }
         let payload = try await VideoHTTP.getJSON("https://liveapi.huya.com/moment/getMomentContent?videoId=\(id)",
-                                                  headers: headers, what: "虎牙视频")
+                                                  headers: headers, what: coreText("虎牙视频"))
         let moment = payload["data"]["moment"]
         let info = moment["videoInfo"]
         guard info.isObject else {
             let msg = payload["message"].string
-            throw VideoParseError(.notFound, "虎牙视频不存在或已删除\(msg.isEmpty ? "" : "：\(msg)")")
+            throw VideoParseError(.notFound, coreMessage("虎牙视频不存在或已删除%1$@", "\(msg.isEmpty ? "" : "：\(msg)")"))
         }
         let variants = Self.variants(info["definitions"].array)
         guard !variants.isEmpty else {
-            throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频")
+            throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频"))
         }
         let title = info["videoTitle"].string
         let base = FileNames.base(title, fallback: "huya_\(id)")

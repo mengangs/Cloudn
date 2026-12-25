@@ -62,7 +62,7 @@ struct ThreadsParser: VideoParser {
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let code = link.id.isEmpty ? (Self.postCode(from: link.url) ?? "") : link.id
         guard !code.isEmpty, let pk = MetaShortcode.decimal(code) else {
-            throw VideoParseError(.unsupported, "无法从链接中识别 Threads 帖子 ID")
+            throw VideoParseError(.unsupported, coreMessage("无法从链接中识别 Threads 帖子 ID"))
         }
         var jar = cookie
         var csrf = CookieUtil.value(of: "csrftoken", in: jar) ?? ""
@@ -76,16 +76,16 @@ struct ThreadsParser: VideoParser {
         let r = try await OverseasHTTP.send(.postForm(Self.graphqlURL, form, headers: headers(jar: jar, csrf: csrf), followRedirects: false),
                                             site: "Threads")
         let loginWall = cookie.isEmpty
-            ? OverseasHTTP.loginRequired("Threads", reason: "该帖子可能位于登录墙内")
-            : VideoParseError(.unknown, "无法获取帖子内容（可能为私人或受限内容，或 Cookie 已失效）")
-        if r.status == 429 { throw VideoParseError(.blocked, "Threads 请求过于频繁（HTTP 429），请稍后重试") }
+            ? OverseasHTTP.loginRequired("Threads", reason: coreText("该帖子可能位于登录墙内"))
+            : VideoParseError(.unknown, coreMessage("无法获取帖子内容（可能为私人或受限内容，或 Cookie 已失效）"))
+        if r.status == 429 { throw VideoParseError(.blocked, coreMessage("Threads 请求过于频繁（HTTP 429），请稍后重试")) }
         if (300..<400).contains(r.status) || r.status == 401 || r.status == 403 { throw loginWall }
-        guard r.status == 200 else { throw VideoParseError(.unknown, "Threads GraphQL 请求失败（HTTP \(r.status)）") }
+        guard r.status == 200 else { throw VideoParseError(.unknown, coreMessage("Threads GraphQL 请求失败（HTTP %1$@）", "\(r.status)")) }
         // 未登录被拦时返回的是 HTML 登录页
         guard let payload = r.json, payload.isObject else { throw loginWall }
         if !payload["errors"].array.isEmpty { throw loginWall }
         guard let post = Self.extractPost(payload, code: code) else { throw loginWall }
-        if Self.medias(post).isEmpty { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        if Self.medias(post).isEmpty { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         return build(link, code: code, post: post)
     }
 

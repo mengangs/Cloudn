@@ -13,17 +13,17 @@ struct TiebaParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let kz = link.id
-        let tbsJSON = try await VideoHTTP.getJSON("https://tieba.baidu.com/dc/common/tbs", headers: headers, what: "贴吧 tbs")
+        let tbsJSON = try await VideoHTTP.getJSON("https://tieba.baidu.com/dc/common/tbs", headers: headers, what: coreText("贴吧 tbs"))
         let tbs = tbsJSON["tbs"].string
-        guard !tbs.isEmpty else { throw VideoParseError(.blocked, "获取贴吧 tbs 失败，请稍后重试") }
+        guard !tbs.isEmpty else { throw VideoParseError(.blocked, coreMessage("获取贴吧 tbs 失败，请稍后重试")) }
 
         let form = Self.signedForm(kz: kz, tbs: tbs)
         let r = try await VideoHTTP.send(.postForm("https://tieba.baidu.com/c/f/pb/page_pc", form, headers: headers.sortedPairs))
-        try VideoHTTP.requireSuccess(r, "贴吧帖子")
-        guard let json = r.json else { throw VideoParseError(.unknown, "贴吧帖子返回的不是合法 JSON") }
+        try VideoHTTP.requireSuccess(r, coreText("贴吧帖子"))
+        guard let json = r.json else { throw VideoParseError(.unknown, coreMessage("贴吧帖子返回的不是合法 JSON")) }
         if json["error_code"].int != 0 {
             let msg = json["error_msg"].string
-            throw VideoParseError(.notFound, msg.isEmpty ? "获取帖子内容失败" : "贴吧：\(msg)")
+            throw VideoParseError(.notFound, msg.isEmpty ? coreText("获取帖子内容失败") : coreText("贴吧：%1$@", "\(msg)"))
         }
         return try build(json, kz: kz)
     }
@@ -47,7 +47,7 @@ struct TiebaParser: VideoParser {
             medias.append(VideoMedia(url: video.url, kind: .video, fileName: "\(base).mp4", headers: headers))
             cover = video.cover
         }
-        guard !medias.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        guard !medias.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         let author = thread["author"].string("name_show", "name")
         return VideoParseResult(platform: platform, title: title, author: author, cover: cover, text: text,
                                 url: "https://tieba.baidu.com/p/\(kz)", medias: medias)

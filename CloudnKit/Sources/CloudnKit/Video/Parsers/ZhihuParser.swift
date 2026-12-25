@@ -30,7 +30,7 @@ struct ZhihuParser: VideoParser {
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         guard let dC0 = Self.dC0(in: cookie) else { throw VideoParseError(.unsupported, Self.needLogin) }
         guard let target = Self.target(kind: link.kind, id: link.id) ?? Self.target(of: link.url) else {
-            throw VideoParseError(.unsupported, "不支持的知乎链接形态")
+            throw VideoParseError(.unsupported, coreMessage("不支持的知乎链接形态"))
         }
         return try await parse(target, cookie: cookie, dC0: dC0, followStory: true)
     }
@@ -44,14 +44,14 @@ struct ZhihuParser: VideoParser {
                                      query: [("offset", ""), ("limit", "1"), ("sort_by", "default"), ("include", "data[*].content")],
                                      cookie: cookie, dC0: dC0, what: "知乎问题回答列表")
             let first = list["data"][0]["id"].string
-            guard !first.isEmpty else { throw VideoParseError(.unsupported, "这个问题还没有回答，没有可下载的图片或视频") }
+            guard !first.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这个问题还没有回答，没有可下载的图片或视频")) }
             return try await parseAnswer(first, cookie: cookie, dC0: dC0)
         case .article(let id):
             return try await parseArticle(id, cookie: cookie, dC0: dC0)
         case .pin(let id):
             return try await parsePin(id, cookie: cookie, dC0: dC0)
         case .story(let id):
-            guard followStory else { throw VideoParseError(.unsupported, "知乎日报原文链接无法识别") }
+            guard followStory else { throw VideoParseError(.unsupported, coreMessage("知乎日报原文链接无法识别")) }
             return try await parseStory(id, cookie: cookie, dC0: dC0)
         }
     }
@@ -101,14 +101,14 @@ struct ZhihuParser: VideoParser {
 
     /// 日报正文里找「查看知乎原文」跳回知乎本站解析（日报接口本身不需要签名）
     private func parseStory(_ id: String, cookie: String, dC0: String) async throws -> VideoParseResult {
-        let json = try await VideoHTTP.getJSON("https://daily.zhihu.com/api/7/story/\(id)", headers: ["User-Agent": Self.ua], what: "知乎日报")
+        let json = try await VideoHTTP.getJSON("https://daily.zhihu.com/api/7/story/\(id)", headers: ["User-Agent": Self.ua], what: coreText("知乎日报"))
         let body = json["body"].string
         if let origin = Self.storyOriginURL(body), let target = Self.target(of: origin) {
             return try await parse(target, cookie: cookie, dC0: dC0, followStory: false)
         }
         // 没有原文链接：退回日报正文里的图片
         let refs = Self.contentImages(body).map { (url: $0, kind: MediaKind.image) }
-        guard !refs.isEmpty else { throw VideoParseError(.unsupported, "未在知乎日报中找到原文链接，也没有可下载的图片") }
+        guard !refs.isEmpty else { throw VideoParseError(.unsupported, coreMessage("未在知乎日报中找到原文链接，也没有可下载的图片")) }
         return try build(refs, title: json["title"].string, fallback: "zhihu_story_\(id)", cover: json["image"].string,
                          url: "https://daily.zhihu.com/story/\(id)")
     }
@@ -177,17 +177,17 @@ struct ZhihuParser: VideoParser {
             throw mapError(status: r.status, code: error["code"].int, message: error["message"].string)
         }
         try VideoHTTP.requireSuccess(r, what)
-        guard json.isObject else { throw VideoParseError(.unknown, "\(what) 返回的不是合法 JSON") }
+        guard json.isObject else { throw VideoParseError(.unknown, coreMessage("%1$@ 返回的不是合法 JSON", "\(what)")) }
         return json
     }
 
     static func mapError(status: Int, code: Int, message: String) -> VideoParseError {
         if status == 401 || code == 100 || code == 101 {
-            return VideoParseError(.unsupported, "知乎登录已失效，请到「我的」页重新登录知乎")
+            return VideoParseError(.unsupported, coreMessage("知乎登录已失效，请到「我的」页重新登录知乎"))
         }
-        if status == 404 || status == 410 { return VideoParseError(.notFound, "知乎内容不存在或已删除（\(message)）") }
-        if status == 403 { return VideoParseError(.blocked, "知乎拒绝了请求（\(code)：\(message)）") }
-        return VideoParseError(.unknown, "知乎接口错误 \(code)：\(message)")
+        if status == 404 || status == 410 { return VideoParseError(.notFound, coreMessage("知乎内容不存在或已删除（%1$@）", "\(message)")) }
+        if status == 403 { return VideoParseError(.blocked, coreMessage("知乎拒绝了请求（%1$@：%2$@）", "\(code)", "\(message)")) }
+        return VideoParseError(.unknown, coreMessage("知乎接口错误 %1$@：%2$@", "\(code)", "\(message)"))
     }
 
     /// 登录态校验：带签名请求 /api/v4/me，返回昵称

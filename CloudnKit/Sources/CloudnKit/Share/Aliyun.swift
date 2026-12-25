@@ -34,9 +34,9 @@ public final class AliyunResolver: ShareResolver, @unchecked Sendable {
     public func openSession(_ share: ParsedShare, pwd: String?) async throws -> ShareSession {
         let code = pwd?.nilIfBlank ?? share.pwd ?? ""
         let info = try? await call("/adrive/v3/share_link/get_share_by_anonymous?share_id=\(share.shareId)",
-                                   ["share_id": share.shareId], fallback: "分享信息获取失败")
+                                   ["share_id": share.shareId], fallback: coreText("分享信息获取失败"))
         if let info, info["has_pwd"].bool, code.isEmpty {
-            throw CloudnError("此阿里云盘分享需要提取码，请填写后重新解析")
+            throw CloudnError(coreMessage("此阿里云盘分享需要提取码，请填写后重新解析"))
         }
         let token = try await shareToken(share.shareId, pwd: code)
         await tokens.setPwd(share.shareId, code)
@@ -51,7 +51,7 @@ public final class AliyunResolver: ShareResolver, @unchecked Sendable {
         for _ in 0..<200 {
             let body: [String: Any] = ["share_id": session.shareId, "parent_file_id": dirId.nilIfBlank ?? "root", "limit": 100,
                                        "order_by": "name", "order_direction": "ASC", "marker": marker]
-            let json = try await shareCall("/adrive/v3/file/list", body, session: session, fallback: "获取分享文件列表失败")
+            let json = try await shareCall("/adrive/v3/file/list", body, session: session, fallback: coreText("获取分享文件列表失败"))
             all += json["items"].array.map { Self.parseFile($0, parent: dirId) }
             marker = json["next_marker"].string
             if marker.isEmpty { break }
@@ -61,19 +61,19 @@ public final class AliyunResolver: ShareResolver, @unchecked Sendable {
 
     public func downloadLink(_ session: ShareSession, file: ShareFile) async throws -> DownloadLink {
         guard let access = try await accessToken() else {
-            throw CloudnError("阿里云盘分享需要登录后才能下载，请先到「我的」页登录阿里云盘")
+            throw CloudnError(coreMessage("阿里云盘分享需要登录后才能下载，请先到「我的」页登录阿里云盘"))
         }
         let body: [String: Any] = ["drive_id": file.token, "file_id": file.fid, "expire_sec": 600, "share_id": session.shareId]
         let json: JSON
         do {
-            json = try await shareCall("/v2/file/get_share_link_download_url", body, session: session, fallback: "获取下载地址失败", access: access)
+            json = try await shareCall("/v2/file/get_share_link_download_url", body, session: session, fallback: coreText("获取下载地址失败"), access: access)
         } catch let e as CloudnError where e.code == Self.accessExpired {
             // 访问令牌提前失效（如在别处退出登录）：续期一次再试
             guard let fresh = try await accessToken(rejecting: access) else { throw e }
-            json = try await shareCall("/v2/file/get_share_link_download_url", body, session: session, fallback: "获取下载地址失败", access: fresh)
+            json = try await shareCall("/v2/file/get_share_link_download_url", body, session: session, fallback: coreText("获取下载地址失败"), access: fresh)
         }
         let url = json.string("download_url", "url")
-        guard !url.isEmpty else { throw CloudnError("阿里云盘未返回下载地址") }
+        guard !url.isEmpty else { throw CloudnError(coreMessage("阿里云盘未返回下载地址")) }
         return DownloadLink(fileName: file.name, url: url, size: file.size, headers: ["User-Agent": Self.ua, "Referer": Self.webSite + "/"])
     }
 
@@ -92,9 +92,9 @@ public final class AliyunResolver: ShareResolver, @unchecked Sendable {
     // MARK: 分享令牌
 
     private func shareToken(_ shareId: String, pwd: String) async throws -> String {
-        let json = try await call("/v2/share_link/get_share_token", ["share_id": shareId, "share_pwd": pwd], fallback: "分享令牌获取失败")
+        let json = try await call("/v2/share_link/get_share_token", ["share_id": shareId, "share_pwd": pwd], fallback: coreText("分享令牌获取失败"))
         let token = json["share_token"].string
-        guard !token.isEmpty else { throw CloudnError("阿里云盘分享令牌获取失败") }
+        guard !token.isEmpty else { throw CloudnError(coreMessage("阿里云盘分享令牌获取失败")) }
         await tokens.setShare(shareId, token)
         return token
     }
@@ -119,7 +119,7 @@ public final class AliyunResolver: ShareResolver, @unchecked Sendable {
         if let shareToken { headers.append(("x-share-token", shareToken)) }
         if let access { headers.append(("Authorization", "Bearer " + access)) }
         let r = try await client.send(.postJSON(Self.api + path, body, headers: headers))
-        guard let json = r.json else { throw CloudnError("阿里云盘响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json else { throw CloudnError(coreMessage("阿里云盘响应解析失败（HTTP %1$@）", "\(r.status)")) }
         if r.isSuccess, json["code"].string.isEmpty { return json }
         throw Self.error(json, status: r.status, fallback: fallback)
     }
@@ -128,16 +128,16 @@ public final class AliyunResolver: ShareResolver, @unchecked Sendable {
         let code = json["code"].string
         let message = json["message"].string
         switch code {
-        case "ShareLinkTokenInvalid": return CloudnError("阿里云盘分享令牌已过期", code: shareTokenExpired)
-        case "AccessTokenInvalid", "AccessTokenExpired": return CloudnError("阿里云盘登录已失效，请到「我的」页重新登录", code: accessExpired)
-        case "InvalidResource.SharePwd", "SharePwdIncorrect": return CloudnError("阿里云盘提取码错误")
-        case "ShareLink.Cancelled": return CloudnError("阿里云盘分享已被取消")
-        case "ShareLink.Expired": return CloudnError("阿里云盘分享已过期")
-        case "ShareLink.Forbidden": return CloudnError("阿里云盘分享因违规被禁止访问")
-        case "NotFound.ShareLink": return CloudnError("阿里云盘分享不存在")
-        case "TooManyRequests": return CloudnError("阿里云盘请求过于频繁，请稍后再试")
+        case "ShareLinkTokenInvalid": return CloudnError(coreMessage("阿里云盘分享令牌已过期"), code: shareTokenExpired)
+        case "AccessTokenInvalid", "AccessTokenExpired": return CloudnError(coreMessage("阿里云盘登录已失效，请到「我的」页重新登录"), code: accessExpired)
+        case "InvalidResource.SharePwd", "SharePwdIncorrect": return CloudnError(coreMessage("阿里云盘提取码错误"))
+        case "ShareLink.Cancelled": return CloudnError(coreMessage("阿里云盘分享已被取消"))
+        case "ShareLink.Expired": return CloudnError(coreMessage("阿里云盘分享已过期"))
+        case "ShareLink.Forbidden": return CloudnError(coreMessage("阿里云盘分享因违规被禁止访问"))
+        case "NotFound.ShareLink": return CloudnError(coreMessage("阿里云盘分享不存在"))
+        case "TooManyRequests": return CloudnError(coreMessage("阿里云盘请求过于频繁，请稍后再试"))
         default:
-            return CloudnError("阿里云盘：\(message.nilIfBlank ?? "\(fallback)（HTTP \(status)）")")
+            return CloudnError(coreMessage("阿里云盘：%1$@", "\(message.nilIfBlank ?? "\(fallback)（HTTP \(status)）")"))
         }
     }
 
@@ -231,11 +231,11 @@ public struct AliyunCredential: Equatable, Sendable {
         let r = try await client.send(.postJSON(AliyunResolver.authAPI, ["refresh_token": cred.refreshToken, "grant_type": "refresh_token"],
                                                 headers: [("User-Agent", AliyunResolver.ua)]))
         // 限流 / 服务端故障不是登录失效
-        if r.status == 429 || r.status >= 500 { throw CloudnError("阿里云盘登录续期失败（HTTP \(r.status)），请稍后重试") }
-        guard let json = r.json else { throw CloudnError("阿里云盘登录续期失败（HTTP \(r.status)）") }
+        if r.status == 429 || r.status >= 500 { throw CloudnError(coreMessage("阿里云盘登录续期失败（HTTP %1$@），请稍后重试", "\(r.status)")) }
+        guard let json = r.json else { throw CloudnError(coreMessage("阿里云盘登录续期失败（HTTP %1$@）", "\(r.status)")) }
         let access = json["access_token"].string
         guard r.isSuccess, !access.isEmpty else {
-            throw CloudnError("阿里云盘登录已失效，请到「我的」页重新登录", code: AliyunResolver.accessExpired)
+            throw CloudnError(coreMessage("阿里云盘登录已失效，请到「我的」页重新登录"), code: AliyunResolver.accessExpired)
         }
         let lifetime = json["expires_in"].int64 > 0 ? json["expires_in"].int64 : 7200
         return AliyunCredential(refreshToken: json["refresh_token"].string.nilIfBlank ?? cred.refreshToken, accessToken: access,

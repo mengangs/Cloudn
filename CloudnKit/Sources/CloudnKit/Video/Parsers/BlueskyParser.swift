@@ -22,11 +22,11 @@ struct BlueskyParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         guard let target = Self.handleAndID(link.url) else {
-            throw VideoParseError(.unsupported, "无法从链接中识别 Bluesky 帖子")
+            throw VideoParseError(.unsupported, coreMessage("无法从链接中识别 Bluesky 帖子"))
         }
         let post = try await fetchPost(handle: target.handle, id: target.id)
         let items = Self.items(post)
-        if items.isEmpty { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        if items.isEmpty { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
 
         let headers = ["User-Agent": VideoHTTP.uaChrome, "Referer": Self.referer]
         let text = post["record"]["text"].string
@@ -55,7 +55,7 @@ struct BlueskyParser: VideoParser {
                 medias.append(VideoMedia(url: item.url, kind: .video, fileName: "\(stem).mp4", isHLS: true, headers: headers, quality: "HLS"))
             }
         }
-        if medias.isEmpty { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        if medias.isEmpty { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         let author = post["author"]
         let handle = author["handle"].string
         let url = "https://bsky.app/profile/\(handle.isEmpty ? target.handle : handle)/post/\(target.id)"
@@ -76,11 +76,11 @@ struct BlueskyParser: VideoParser {
         if !r.isSuccess {
             let error = json["error"].string
             if r.status == 400 && (error == "NotFound" || error == "InvalidRequest") {
-                throw VideoParseError(.notFound, "帖子或用户不存在")
+                throw VideoParseError(.notFound, coreMessage("帖子或用户不存在"))
             }
-            if r.status == 429 { throw VideoParseError(.blocked, "Bluesky 请求过于频繁（HTTP 429），请稍后重试") }
+            if r.status == 429 { throw VideoParseError(.blocked, coreMessage("Bluesky 请求过于频繁（HTTP 429），请稍后重试")) }
             let suffix = error.isEmpty ? "" : "：" + error
-            throw VideoParseError(.unknown, "Bluesky 接口请求失败（HTTP \(r.status)）" + suffix)
+            throw VideoParseError(.unknown, coreText("Bluesky 接口请求失败（HTTP %1$@）", "\(r.status)") + suffix)
         }
         return try Self.threadPost(json)
     }
@@ -109,10 +109,10 @@ struct BlueskyParser: VideoParser {
     static func threadPost(_ json: JSON) throws -> JSON {
         let thread = json["thread"]
         let type = thread["$type"].string
-        if type.hasSuffix("#notFoundPost") { throw VideoParseError(.notFound, "帖子不存在或已删除") }
-        if type.hasSuffix("#blockedPost") { throw VideoParseError(.unknown, "作者屏蔽了该帖子的查看") }
+        if type.hasSuffix("#notFoundPost") { throw VideoParseError(.notFound, coreMessage("帖子不存在或已删除")) }
+        if type.hasSuffix("#blockedPost") { throw VideoParseError(.unknown, coreMessage("作者屏蔽了该帖子的查看")) }
         let post = thread["post"]
-        guard post.isObject else { throw VideoParseError(.notFound, "帖子不存在或不可见") }
+        guard post.isObject else { throw VideoParseError(.notFound, coreMessage("帖子不存在或不可见")) }
         return post
     }
 

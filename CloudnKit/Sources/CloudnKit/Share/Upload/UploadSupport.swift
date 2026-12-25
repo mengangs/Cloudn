@@ -93,7 +93,7 @@ extension FileChunks {
         try input.seek(toOffset: UInt64(offset))
         var remaining = length
         while remaining > 0 {
-            guard let d = try input.read(upToCount: Int(min(remaining, 1 << 20))), !d.isEmpty else { throw CloudnError("读取文件失败") }
+            guard let d = try input.read(upToCount: Int(min(remaining, 1 << 20))), !d.isEmpty else { throw CloudnError(coreMessage("读取文件失败")) }
             try output.write(contentsOf: d)
             remaining -= Int64(d.count)
         }
@@ -173,7 +173,7 @@ final class UploadSession: NSObject, URLSessionDataDelegate, @unchecked Sendable
             return
         }
         guard let http = task.response as? HTTPURLResponse, let url = task.originalRequest?.url else {
-            h.completion(.failure(HTTPError.network("无响应")))
+            h.completion(.failure(HTTPError.network(coreText("无响应"))))
             return
         }
         h.completion(.success(HTTPClient.makeResponse(http, data: h.data, fallbackURL: url)))

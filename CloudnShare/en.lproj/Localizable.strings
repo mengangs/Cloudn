@@ -1,0 +1,10 @@
+// Cloudn · SPDX-License-Identifier: AGPL-3.0-or-later
+"完成" = "Done";
+"打开 Cloudn" = "Open Cloudn";
+"正在打开 Cloudn…" = "Opening Cloudn…";
+"没有识别到链接" = "No link found";
+"没能自动跳转" = "Failed to jump automatically";
+"点「打开 Cloudn」继续；如果仍没有跳转，手动打开 Cloudn 即可粘贴解析。" = "Click \"Open Cloudn\" to continue; if there is still no jump, manually open Cloudn to paste the analysis.";
+"这条分享里没有可解析的链接或口令。" = "There are no parsable links or passwords in this share.";
+"链接已在剪贴板里，手动打开 Cloudn 即可粘贴解析。" = "The link is already in the clipboard. Open Cloudn manually to paste and parse it.";
+"链接已复制" = "Link Copied";

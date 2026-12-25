@@ -22,11 +22,11 @@ struct ToutiaoParser: VideoParser {
             let start = link.id.isEmpty ? link.url : "https://m.toutiao.com/is/\(link.id)/"
             id = try await resolveShare(start)
         }
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法识别今日头条链接") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法识别今日头条链接")) }
 
-        let info = try await VideoHTTP.getJSON("https://m.toutiao.com/i\(id)/info/v2/", headers: headers, what: "今日头条内容")
+        let info = try await VideoHTTP.getJSON("https://m.toutiao.com/i\(id)/info/v2/", headers: headers, what: coreText("今日头条内容"))
         let data = info["data"]
-        guard data.isObject else { throw VideoParseError(.notFound, "今日头条内容不存在或已删除") }
+        guard data.isObject else { throw VideoParseError(.notFound, coreMessage("今日头条内容不存在或已删除")) }
 
         let author = data["media_user"]["screen_name"].string.nilIfBlank ?? data["source"].string
         let avatar = data["media_user"]["avatar_url"].string
@@ -42,7 +42,7 @@ struct ToutiaoParser: VideoParser {
                 medias.append(VideoMedia(url: url, kind: .image, fileName: "\(fileBase)_\(i + 1).\(DomesticHTML.imageExtension(url))",
                                          headers: mediaHeaders, quality: "原图"))
             }
-            guard !medias.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+            guard !medias.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
             return VideoParseResult(platform: platform, title: String(text.prefix(40)), author: author, avatar: avatar,
                                     cover: images.first ?? "", text: text, url: "https://www.toutiao.com/w/\(id)/", medias: medias)
         }
@@ -71,7 +71,7 @@ struct ToutiaoParser: VideoParser {
             let name = tokens.count == 1 ? fileBase : "\(fileBase)_v\(i + 1)"
             medias += DomesticVariant.medias(variants, base: name, group: "video\(i + 1)", headers: mediaHeaders)
         }
-        guard !medias.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        guard !medias.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         return VideoParseResult(platform: platform, title: title, author: author, avatar: avatar, cover: images.first ?? "",
                                 text: DomesticHTML.text(content), url: pageURL, medias: medias)
     }
@@ -85,23 +85,23 @@ struct ToutiaoParser: VideoParser {
             current = next
         }
         if let id = Self.idRx.first(in: current) { return id }
-        throw VideoParseError(.unsupported, "今日头条分享链接展开失败，请复制完整链接后重试")
+        throw VideoParseError(.unsupported, coreMessage("今日头条分享链接展开失败，请复制完整链接后重试"))
     }
 
     /// 视频的各档清晰度（最高清在前）
     private func fetchVideo(token: String) async throws -> [DomesticVariant] {
         guard let query = Self.playInfoQuery(token: token) else {
-            throw VideoParseError(.unknown, "今日头条视频令牌解析失败")
+            throw VideoParseError(.unknown, coreMessage("今日头条视频令牌解析失败"))
         }
-        let payload = try await VideoHTTP.getJSON("https://vod.bytedanceapi.com/?\(query)", headers: headers, what: "今日头条视频")
+        let payload = try await VideoHTTP.getJSON("https://vod.bytedanceapi.com/?\(query)", headers: headers, what: coreText("今日头条视频"))
         let error = payload["ResponseMetadata"]["Error"]
         if !error.isNull {
             let message = error.isObject ? error.string("Message", "message", "ErrorMessage") : error.string
-            throw VideoParseError(.unknown, "今日头条视频地址获取失败：\(message.isEmpty ? "未知错误" : message)")
+            throw VideoParseError(.unknown, coreMessage("今日头条视频地址获取失败：%1$@", "\(message.isEmpty ? coreText("未知错误") : message)"))
         }
         let variants = Self.playVariants(payload["Result"]["Data"]["PlayInfoList"].array)
         guard !variants.isEmpty else {
-            throw VideoParseError(.unknown, "今日头条视频没有可用的播放地址")
+            throw VideoParseError(.unknown, coreMessage("今日头条视频没有可用的播放地址"))
         }
         return variants
     }

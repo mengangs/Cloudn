@@ -1,0 +1,4 @@
+// Cloudn · SPDX-License-Identifier: AGPL-3.0-or-later
+"CFBundleDisplayName" = "Cloudn";
+"NSPhotoLibraryAddUsageDescription" = "用于把下载的图片和视频保存到相册";
+"BitTorrent 种子" = "BitTorrent 种子";

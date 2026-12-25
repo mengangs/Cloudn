@@ -47,7 +47,7 @@ public enum MKVRemuxer {
         do {
             reader = try MKVReader(url: input)
         } catch {
-            throw TransferError("无法打开 MKV 文件")
+            throw TransferError(coreText("无法打开 MKV 文件"))
         }
         defer { reader.close() }
         do {
@@ -59,7 +59,7 @@ public enum MKVRemuxer {
 
         let fm = FileManager.default
         try? fm.removeItem(at: output)
-        guard fm.createFile(atPath: output.path, contents: nil) else { throw TransferError("无法创建 MP4 文件") }
+        guard fm.createFile(atPath: output.path, contents: nil) else { throw TransferError(coreText("无法创建 MP4 文件")) }
         let handle = try FileHandle(forWritingTo: output)
         var succeeded = false
         defer {
@@ -93,7 +93,7 @@ public enum MKVRemuxer {
         } catch let error as TransferError {
             return error.message
         } catch {
-            return "无法打开 MKV 文件"
+            return coreText("无法打开 MKV 文件")
         }
     }
 }
@@ -413,11 +413,11 @@ final class MKVReader {
     static func describe(_ error: Error) -> TransferError {
         if let e = error as? TransferError { return e }
         switch error as? EBMLError {
-        case .notMatroska?: return TransferError("不是有效的 MKV 文件")
-        case .endOfFile?: return TransferError("MKV 文件不完整，读不到轨道信息")
-        case .noTracks?: return TransferError("MKV 里没有轨道信息")
-        case .invalid?: return TransferError("MKV 文件已损坏")
-        case nil: return TransferError("读取 MKV 失败：\(error.localizedDescription)")
+        case .notMatroska?: return TransferError(coreText("不是有效的 MKV 文件"))
+        case .endOfFile?: return TransferError(coreText("MKV 文件不完整，读不到轨道信息"))
+        case .noTracks?: return TransferError(coreText("MKV 里没有轨道信息"))
+        case .invalid?: return TransferError(coreText("MKV 文件已损坏"))
+        case nil: return TransferError(coreText("读取 MKV 失败：%1$@", "\(error.localizedDescription)"))
         }
     }
 
@@ -626,13 +626,13 @@ final class MKVReader {
                 }
             }
             if type != 0 {
-                t.unsupportedEncoding = "已加密"
+                t.unsupportedEncoding = coreText("已加密")
             } else if algo == 3 {
                 if scope & 1 != 0 { t.framePrefix = settings + t.framePrefix }
                 if scope & 2 != 0 { t.codecPrivate = settings + t.codecPrivate }
             } else {
                 let names: [UInt64: String] = [0: "zlib", 1: "bzlib", 2: "LZO"]
-                t.unsupportedEncoding = "使用了 \(names[algo] ?? "未知") 压缩"
+                t.unsupportedEncoding = coreText("使用了 %1$@ 压缩", "\(names[algo] ?? coreText("未知"))")
             }
         }
     }
@@ -839,11 +839,11 @@ struct MKVSelection {
         }
         if let chosen = videos.first(where: { $0.0.isDefault }) ?? videos.first {
             video = (chosen.0, chosen.1)
-            for (_, reason) in badVideo { skipped.append("\(reason)，已跳过") }
+            for (_, reason) in badVideo { skipped.append(coreText("%1$@，已跳过", "\(reason)")) }
             let extra = videos.count - 1
-            if extra > 0 { skipped.append("另有 \(extra) 条视频轨已跳过（MP4 只保留一条）") }
+            if extra > 0 { skipped.append(coreText("另有 %1$@ 条视频轨已跳过（MP4 只保留一条）", "\(extra)")) }
         } else if let reason = badVideo.first?.1 {
-            throw TransferError("\(reason)，无法转为 MP4，请用 VLC 等应用打开")
+            throw TransferError(coreText("%1$@，无法转为 MP4，请用 VLC 等应用打开", "\(reason)"))
         }
 
         // 音频
@@ -858,16 +858,16 @@ struct MKVSelection {
         if let chosen = audios.first(where: { $0.0.isDefault }) ?? audios.first {
             audio = (chosen.0, chosen.1)
             for (t, _) in audios where t.number != chosen.0.number {
-                skipped.append("音轨 \(Self.codecName(t.codecID))\(Self.label(t)) 已跳过（MP4 只保留一条音轨）")
+                skipped.append(coreText("音轨 %1$@%2$@ 已跳过（MP4 只保留一条音轨）", "\(Self.codecName(t.codecID))", "\(Self.label(t))"))
             }
         }
-        for (_, reason) in badAudio { skipped.append("\(reason)，已跳过") }
+        for (_, reason) in badAudio { skipped.append(coreText("%1$@，已跳过", "\(reason)")) }
 
         if video == nil && audio == nil {
             if let reason = badAudio.first?.1 {
-                throw TransferError("\(reason)，无法转为 MP4，请用 VLC 等应用打开")
+                throw TransferError(coreText("%1$@，无法转为 MP4，请用 VLC 等应用打开", "\(reason)"))
             }
-            throw TransferError("MKV 里没有音视频轨")
+            throw TransferError(coreText("MKV 里没有音视频轨"))
         }
 
         // 字幕
@@ -875,15 +875,15 @@ struct MKVSelection {
             let id = t.codecID
             let name = Self.codecName(id)
             if let encoding = t.unsupportedEncoding {
-                skipped.append("字幕 \(name)\(Self.label(t)) \(encoding)，已跳过")
+                skipped.append(coreText("字幕 %1$@%2$@ %3$@，已跳过", "\(name)", "\(Self.label(t))", "\(encoding)"))
             } else if ["S_TEXT/UTF8", "S_TEXT/ASCII", "S_TEXT/WEBVTT"].contains(id) {
                 subtitles.append((t, false))
             } else if ["S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA"].contains(id) {
                 subtitles.append((t, true))
             } else if ["S_HDMV/PGS", "S_VOBSUB", "S_DVBSUB", "S_IMAGE/BMP"].contains(id) {
-                skipped.append("字幕 \(name)\(Self.label(t)) 是图片字幕，无法转换，已跳过")
+                skipped.append(coreText("字幕 %1$@%2$@ 是图片字幕，无法转换，已跳过", "\(name)", "\(Self.label(t))"))
             } else {
-                skipped.append("字幕格式 \(name)\(Self.label(t)) 不支持，已跳过")
+                skipped.append(coreText("字幕格式 %1$@%2$@ 不支持，已跳过", "\(name)", "\(Self.label(t))"))
             }
         }
     }
@@ -891,18 +891,18 @@ struct MKVSelection {
     static func videoCodec(_ t: MKVTrack) -> Swift.Result<VideoTrackBuilder.Codec, TransferError> {
         let name = codecName(t.codecID)
         if let encoding = t.unsupportedEncoding {
-            return .failure(TransferError("视频 \(name)\(label(t)) \(encoding)"))
+            return .failure(TransferError(coreText("视频 %1$@%2$@ %3$@", "\(name)", "\(label(t))", "\(encoding)")))
         }
         let p = t.codecPrivate
         switch t.codecID {
         case "V_MPEG4/ISO/AVC":
-            guard p.count >= 7, p[0] == 1 else { return .failure(TransferError("视频 H.264 缺少 avcC 配置")) }
+            guard p.count >= 7, p[0] == 1 else { return .failure(TransferError(coreText("视频 H.264 缺少 avcC 配置"))) }
             return .success(.h264)
         case "V_MPEGH/ISO/HEVC":
-            guard p.count >= 23, p[0] == 1 else { return .failure(TransferError("视频 HEVC 缺少 hvcC 配置")) }
+            guard p.count >= 23, p[0] == 1 else { return .failure(TransferError(coreText("视频 HEVC 缺少 hvcC 配置"))) }
             return .success(.hevc)
         default:
-            return .failure(TransferError("视频编码 \(name)"))
+            return .failure(TransferError(coreText("视频编码 %1$@", "\(name)")))
         }
     }
 
@@ -910,12 +910,12 @@ struct MKVSelection {
         let id = t.codecID
         let name = codecName(id)
         if let encoding = t.unsupportedEncoding {
-            return .failure(TransferError("音频 \(name)\(label(t)) \(encoding)"))
+            return .failure(TransferError(coreText("音频 %1$@%2$@ %3$@", "\(name)", "\(label(t))", "\(encoding)")))
         }
         if id.hasPrefix("A_AAC") {
             if !t.codecPrivate.isEmpty {
                 guard t.codecPrivate.count <= 64, AACConfig.parse(t.codecPrivate) != nil else {
-                    return .failure(TransferError("音频 AAC\(label(t)) 配置无法识别"))
+                    return .failure(TransferError(coreText("音频 AAC%1$@ 配置无法识别", "\(label(t))")))
                 }
                 return .success(.aac(config: t.codecPrivate))
             }
@@ -927,11 +927,11 @@ struct MKVSelection {
         case "A_MPEG/L3": return .success(.mp3)
         case "A_OPUS":
             guard OpusConfig.dOps(t.codecPrivate) != nil else {
-                return .failure(TransferError("音频 Opus\(label(t)) 缺少 OpusHead 配置"))
+                return .failure(TransferError(coreText("音频 Opus%1$@ 缺少 OpusHead 配置", "\(label(t))")))
             }
             return .success(.opus(head: t.codecPrivate))
         default:
-            return .failure(TransferError("音频 \(name)\(label(t)) 不支持"))
+            return .failure(TransferError(coreText("音频 %1$@%2$@ 不支持", "\(name)", "\(label(t))")))
         }
     }
 
@@ -947,7 +947,7 @@ struct MKVSelection {
             "V_MPEG4/ISO/AVC": "H.264", "V_MPEGH/ISO/HEVC": "HEVC", "V_VP9": "VP9", "V_VP8": "VP8", "V_AV1": "AV1",
             "V_MPEG1": "MPEG-1", "V_MPEG2": "MPEG-2", "V_MPEG4/ISO/ASP": "MPEG-4 Part 2", "V_MPEG4/ISO/SP": "MPEG-4 Part 2",
             "V_MPEG4/ISO/AP": "MPEG-4 Part 2", "V_MPEG4/MS/V3": "MS-MPEG4 v3", "V_MS/VFW/FOURCC": "VFW", "V_THEORA": "Theora",
-            "V_PRORES": "ProRes", "V_FFV1": "FFV1", "V_UNCOMPRESSED": "未压缩视频",
+            "V_PRORES": "ProRes", "V_FFV1": "FFV1", "V_UNCOMPRESSED": coreText("未压缩视频"),
             "A_AC3": "AC-3", "A_EAC3": "E-AC-3", "A_TRUEHD": "TrueHD", "A_MLP": "MLP", "A_FLAC": "FLAC",
             "A_VORBIS": "Vorbis", "A_OPUS": "Opus", "A_ALAC": "ALAC", "A_MPEG/L3": "MP3", "A_MPEG/L2": "MP2",
             "A_MPEG/L1": "MP1", "A_WAVPACK4": "WavPack", "A_TTA1": "TTA", "A_MS/ACM": "ACM",
@@ -957,12 +957,12 @@ struct MKVSelection {
         ]
         if let n = names[id] { return n }
         for (prefix, n) in [("A_AAC", "AAC"), ("A_DTS", "DTS"), ("A_PCM", "PCM"), ("A_REAL", "RealAudio"),
-                            ("A_QUICKTIME", "QuickTime 音频"), ("V_REAL", "RealVideo"), ("V_QUICKTIME", "QuickTime 视频")]
+                            ("A_QUICKTIME", coreText("QuickTime 音频")), ("V_REAL", "RealVideo"), ("V_QUICKTIME", coreText("QuickTime 视频"))]
         where id.hasPrefix(prefix) {
             return n
         }
         for prefix in ["V_", "A_", "S_"] where id.hasPrefix(prefix) { return String(id.dropFirst(2)) }
-        return id.isEmpty ? "未知" : id
+        return id.isEmpty ? coreText("未知") : id
     }
 }
 
@@ -1055,9 +1055,9 @@ final class MKVRemuxJob {
         let hasVideo = (video?.sampleCount ?? 0) > 0
         let hasAudio = (audio?.sampleCount ?? 0) > 0
         if let audio, !hasAudio {
-            skipped.append("音频 \(MKVSelection.codecName(audio.track.codecID)) 数据无法识别，已跳过")
+            skipped.append(coreText("音频 %1$@ 数据无法识别，已跳过", "\(MKVSelection.codecName(audio.track.codecID))"))
         }
-        guard hasVideo || hasAudio else { throw TransferError("MKV 里没有可转封装的音视频数据") }
+        guard hasVideo || hasAudio else { throw TransferError(coreText("MKV 里没有可转封装的音视频数据")) }
 
         var starts: [Int64] = []
         if hasVideo, let v = video?.minPTS { starts.append(v) }
@@ -1067,7 +1067,7 @@ final class MKVRemuxJob {
         var plans: [MP4Builder.TrackPlan] = []
         if hasVideo, let video, let plan = video.plan(id: UInt32(plans.count + 1), origin: origin) { plans.append(plan) }
         if hasAudio, let audio, let plan = audio.plan(id: UInt32(plans.count + 1), origin: origin) { plans.append(plan) }
-        guard !plans.isEmpty else { throw TransferError("MKV 里没有可转封装的音视频数据") }
+        guard !plans.isEmpty else { throw TransferError(coreText("MKV 里没有可转封装的音视频数据")) }
 
         try sink.finishMdat()
         try sink.handle.write(contentsOf: Data(MP4Builder.moov(plans: plans)))

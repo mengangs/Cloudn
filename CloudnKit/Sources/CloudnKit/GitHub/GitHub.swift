@@ -138,7 +138,7 @@ public struct GitHubClient: Sendable {
     /// 校验 Token：返回登录名
     public func validate() async throws -> String {
         let login = try await get("/user")["login"].string
-        guard !login.isEmpty else { throw CloudnError("Token 无效") }
+        guard !login.isEmpty else { throw CloudnError(coreMessage("Token 无效")) }
         return login
     }
 
@@ -153,11 +153,11 @@ public struct GitHubClient: Sendable {
     static func error(_ r: HTTPResponse) -> CloudnError {
         let msg = r.json?["message"].string ?? ""
         switch r.status {
-        case 401: return CloudnError("GitHub Token 无效或已过期")
+        case 401: return CloudnError(coreMessage("GitHub Token 无效或已过期"))
         case 403 where msg.lowercased().contains("rate limit") || r.header("x-ratelimit-remaining") == "0":
-            return CloudnError("GitHub 接口调用次数已达上限，请稍后再试，或在设置中填写 GitHub Token")
-        case 404: return CloudnError("GitHub 上找不到该仓库或路径（私有仓库需要有权限的 Token）")
-        default: return CloudnError(msg.isEmpty ? "GitHub 请求失败（HTTP \(r.status)）" : "GitHub：\(msg)")
+            return CloudnError(coreMessage("GitHub 接口调用次数已达上限，请稍后再试，或在设置中填写 GitHub Token"))
+        case 404: return CloudnError(coreMessage("GitHub 上找不到该仓库或路径（私有仓库需要有权限的 Token）"))
+        default: return CloudnError(msg.isEmpty ? coreText("GitHub 请求失败（HTTP %1$@）", "\(r.status)") : "GitHub：\(msg)")
         }
     }
 

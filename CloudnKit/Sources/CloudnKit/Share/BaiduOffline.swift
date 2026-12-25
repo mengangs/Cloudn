@@ -10,12 +10,12 @@ extension BaiduResolver: DriveOfflineDownloader {
 
     public var offlineSchemes: [String] { ["magnet:", "http", "ed2k:", "ftp:"] }
     public var offlineNote: String {
-        "支持磁力、电驴与网址链接。磁力能否下载成功取决于百度服务器上是否有资源，部分资源或高峰期需要会员；同时进行的任务数量有限"
+        coreText("支持磁力、电驴与网址链接。磁力能否下载成功取决于百度服务器上是否有资源，部分资源或高峰期需要会员；同时进行的任务数量有限")
     }
 
     public func addOfflineTask(_ url: String, to folderId: String) async throws -> String? {
         let link = url.trimmed
-        guard !link.isEmpty else { throw CloudnError("链接无效") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("链接无效")) }
         guard let cookie = await loginCookie() else { throw SharePlatform.baidu.loginRequired }
         let token = try await bdstoken(cookie)
         let savePath = folderId.nilIfBlank ?? "/"
@@ -23,7 +23,7 @@ extension BaiduResolver: DriveOfflineDownloader {
             let info = try await cloudDl(Self.magnetInfoParams(source: link, savePath: savePath), cookie: cookie, bdstoken: token)
             let files = info["magnet_info"].array
             let count = max(files.count, info["total"].int)
-            guard count > 0 else { throw CloudnError("磁力链接无效或暂时无法解析") }
+            guard count > 0 else { throw CloudnError(coreMessage("磁力链接无效或暂时无法解析")) }
             _ = try await cloudDl(Self.addTaskParams(source: link, savePath: savePath, magnetFileCount: count), cookie: cookie, bdstoken: token)
             return files.count == 1 ? files[0]["file_name"].string.nilIfBlank : nil
         }
@@ -61,7 +61,7 @@ extension BaiduResolver: DriveOfflineDownloader {
             ("Cookie", cookie), ("User-Agent", Self.netdiskUA), ("Referer", "https://pan.baidu.com/"),
             ("Content-Type", "application/x-www-form-urlencoded")
         ], body: Data()))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
         try Self.checkCloudDl(json)
         return json
     }
@@ -100,19 +100,19 @@ extension BaiduResolver: DriveOfflineDownloader {
         let code = json.has("error_code") ? json["error_code"].int : json["errno"].int
         guard code != 0 else { return }
         let server = json.string("error_msg", "show_msg", "err_msg")
-        throw CloudnError(cloudDlMessage(code) ?? (server.isEmpty ? "百度离线下载失败（\(code)）" : server), code: code)
+        throw CloudnError(cloudDlMessage(code) ?? (server.isEmpty ? coreText("百度离线下载失败（%1$@）", "\(code)") : server), code: code)
     }
 
     static func cloudDlMessage(_ code: Int) -> String? {
         switch code {
-        case 36013, 36022: return "同时进行的离线任务过多，请稍后再试"
-        case 36016: return "该任务已存在"
-        case 36018: return "链接无效或解析失败"
-        case 36024: return "本月离线下载次数已用完，可能需要会员"
-        case 36032: return "资源含违规内容，无法离线下载"
-        case 36000, 36001, 36031: return "百度网盘繁忙，请稍后再试"
-        case -6, 110, 111: return "百度网盘登录已失效，请到「我的」页重新登录"
-        case -19: return "百度要求验证码，请先在官方 App 中添加一次离线任务"
+        case 36013, 36022: return coreText("同时进行的离线任务过多，请稍后再试")
+        case 36016: return coreText("该任务已存在")
+        case 36018: return coreText("链接无效或解析失败")
+        case 36024: return coreText("本月离线下载次数已用完，可能需要会员")
+        case 36032: return coreText("资源含违规内容，无法离线下载")
+        case 36000, 36001, 36031: return coreText("百度网盘繁忙，请稍后再试")
+        case -6, 110, 111: return coreText("百度网盘登录已失效，请到「我的」页重新登录")
+        case -19: return coreText("百度要求验证码，请先在官方 App 中添加一次离线任务")
         default: return nil
         }
     }
@@ -122,12 +122,12 @@ extension BaiduResolver: DriveOfflineDownloader {
         switch status {
         case 0: return .done
         case 1: return .running
-        case 2: return .failed("系统错误")
-        case 3: return .failed("资源不存在")
-        case 4: return .failed("下载超时")
-        case 5: return .failed("资源存在但下载失败")
-        case 6: return .failed("网盘空间不足")
-        case 7: return .failed("任务已取消")
+        case 2: return .failed(coreText("系统错误"))
+        case 3: return .failed(coreText("资源不存在"))
+        case 4: return .failed(coreText("下载超时"))
+        case 5: return .failed(coreText("资源存在但下载失败"))
+        case 6: return .failed(coreText("网盘空间不足"))
+        case 7: return .failed(coreText("任务已取消"))
         default: return .waiting
         }
     }

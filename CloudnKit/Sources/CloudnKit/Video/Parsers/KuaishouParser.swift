@@ -22,11 +22,11 @@ struct KuaishouParser: VideoParser {
         let pageURL = (first ?? link.url).replacingOccurrences(of: "/fw/long-video/", with: "/fw/photo/")
         // 分享的是主页（短链展开后落到 /fw/user/ 或 /profile/）
         if let profileID = Self.profileID(in: pageURL) { return try await parseProfile(profileID, cookie: cookie) }
-        let html = try await VideoHTTP.getText(pageURL, headers: headers, what: "快手作品页")
+        let html = try await VideoHTTP.getText(pageURL, headers: headers, what: coreText("快手作品页"))
         guard let initText = VideoHTTP.extractInlineJSON(html, key: "window.INIT_STATE"), let state = JSON(text: initText) else {
-            throw VideoParseError(.unknown, "快手页面里没有作品数据（作品可能已删除或页面改版）")
+            throw VideoParseError(.unknown, coreMessage("快手页面里没有作品数据（作品可能已删除或页面改版）"))
         }
-        guard let photo = Self.findPhoto(state) else { throw VideoParseError(.unknown, "快手页面里没有作品数据") }
+        guard let photo = Self.findPhoto(state) else { throw VideoParseError(.unknown, coreMessage("快手页面里没有作品数据")) }
 
         let id = link.id.isEmpty ? (Rx(#"/photo/([A-Za-z\d]+)"#).first(in: pageURL) ?? "") : link.id
         let title = photo["caption"].string

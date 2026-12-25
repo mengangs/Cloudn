@@ -26,16 +26,16 @@ struct TikTokParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let id = link.id.isEmpty ? (Self.itemID(from: link.url) ?? "") : link.id
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法从链接中识别 TikTok 作品 ID") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法从链接中识别 TikTok 作品 ID")) }
         // 图文也请求 /video/ 页面：/photo/ 页面里没有 webapp.video-detail
         let (html, jar) = try await fetchPage("https://www.tiktok.com/@_/video/\(id)", cookie: cookie)
         guard let scope = Self.universalData(html) else {
-            throw VideoParseError(.blocked, "TikTok 返回了验证页面，无法取得作品数据，请稍后重试")
+            throw VideoParseError(.blocked, coreMessage("TikTok 返回了验证页面，无法取得作品数据，请稍后重试"))
         }
         let item = try Self.extractItem(scope)
         let itemID = item.string("id", "aweme_id")
         if !itemID.isEmpty && itemID != id {
-            throw VideoParseError(.unknown, "TikTok 返回的作品与链接不一致")
+            throw VideoParseError(.unknown, coreMessage("TikTok 返回的作品与链接不一致"))
         }
         let list = try Self.medias(item)
         return build(link, id: id, item: item, list: list, cookie: jar)
@@ -58,12 +58,12 @@ struct TikTokParser: VideoParser {
                 current = VideoHTTP.absolutize(base: current, loc)
                 if Self.isLoginURL(current) { throw OverseasHTTP.loginRequired("TikTok") }
                 if current.lowercased().contains("notfound") {
-                    throw VideoParseError(.unknown, "TikTok 页面不可用，可能是地区限制：所在网络无法访问 TikTok，可在设置里配置网络代理")
+                    throw VideoParseError(.unknown, coreMessage("TikTok 页面不可用，可能是地区限制：所在网络无法访问 TikTok，可在设置里配置网络代理"))
                 }
             }
             guard let r = response else { break }
             if Self.isLoginURL(r.url) { throw OverseasHTTP.loginRequired("TikTok") }
-            try VideoHTTP.requireSuccess(r, "TikTok 作品页")
+            try VideoHTTP.requireSuccess(r, coreText("TikTok 作品页"))
             html = r.text
             if Self.universalData(html) != nil { return (html, jar) }
             if let cookies = Self.solveChallenge(html) {
@@ -169,10 +169,10 @@ struct TikTokParser: VideoParser {
         let item = detail["itemInfo"]["itemStruct"]
         if item.isObject && !(item.dictionary?.isEmpty ?? true) { return item }
         let status = detail["statusCode"].int
-        if status == 10216 || status == 10222 { throw OverseasHTTP.loginRequired("TikTok", reason: "这个 TikTok 内容需要登录或无权访问") }
-        if status == 10204 { throw VideoParseError(.notFound, "TikTok 作品不存在或不可见") }
+        if status == 10216 || status == 10222 { throw OverseasHTTP.loginRequired("TikTok", reason: coreText("这个 TikTok 内容需要登录或无权访问")) }
+        if status == 10204 { throw VideoParseError(.notFound, coreMessage("TikTok 作品不存在或不可见")) }
         let msg = detail.string("statusMsg", "statusMessage")
-        throw VideoParseError(.unknown, "TikTok 页面中没有作品详情（status=\(msg.isEmpty ? String(status) : msg)）")
+        throw VideoParseError(.unknown, coreMessage("TikTok 页面中没有作品详情（status=%1$@）", "\(msg.isEmpty ? String(status) : msg)"))
     }
 
     /// 作品 → 媒体：图文取每张 displayImage，视频在各码率里取 (分辨率, 码率, 体积) 最大的
@@ -186,13 +186,13 @@ struct TikTokParser: VideoParser {
                     out.append(Media(kind: .image, url: url, quality: "原图"))
                 }
             }
-            if out.isEmpty { throw VideoParseError(.unknown, "TikTok 解析失败：未获取到图文下载地址") }
+            if out.isEmpty { throw VideoParseError(.unknown, coreMessage("TikTok 解析失败：未获取到图文下载地址")) }
             return out
         }
         let video = item["video"]
-        guard video.isObject else { throw VideoParseError(.unknown, "TikTok 解析失败：未获取到视频数据") }
+        guard video.isObject else { throw VideoParseError(.unknown, coreMessage("TikTok 解析失败：未获取到视频数据")) }
         guard let best = bestVideo(video) else {
-            throw VideoParseError(.unknown, "TikTok 解析失败：未获取到无水印视频下载地址")
+            throw VideoParseError(.unknown, coreMessage("TikTok 解析失败：未获取到无水印视频下载地址"))
         }
         return [best]
     }

@@ -58,7 +58,7 @@ public final class GoogleDriveResolver: ShareResolver, @unchecked Sendable {
     // MARK: ShareResolver
 
     public func openSession(_ share: ParsedShare, pwd: String?) async throws -> ShareSession {
-        guard let target = Self.target(of: share.url) else { throw CloudnError("无法识别的 Google 云端硬盘链接") }
+        guard let target = Self.target(of: share.url) else { throw CloudnError(coreMessage("无法识别的 Google 云端硬盘链接")) }
         let key = Self.resourceKey(in: share.url) ?? ""
         switch target {
         case .folder(let id):
@@ -82,7 +82,7 @@ public final class GoogleDriveResolver: ShareResolver, @unchecked Sendable {
     public func list(_ session: ShareSession, dirId: String) async throws -> [ShareFile] {
         if session.rootId.isEmpty, dirId.isEmpty {
             if let single = await titles.get(session.shareId) { return single }
-            throw CloudnError("Google 云端硬盘会话已失效，请重新解析")
+            throw CloudnError(coreMessage("Google 云端硬盘会话已失效，请重新解析"))
         }
         let page = try await folderPage(dirId, key: session.stoken)
         return await withSizes(page.entries.map { $0.file(parent: dirId) }, key: session.stoken)
@@ -92,7 +92,7 @@ public final class GoogleDriveResolver: ShareResolver, @unchecked Sendable {
         let headers = ["User-Agent": Self.ua]
         if let kind = Self.docKind(file.token) {
             guard let format = Self.exportFormat(kind) else {
-                throw CloudnError("Google 表单无法导出下载")
+                throw CloudnError(coreMessage("Google 表单无法导出下载"))
             }
             return DownloadLink(fileName: file.name, url: Self.exportURL(kind: kind, id: file.fid, format: format.format, key: session.stoken),
                                 size: 0, headers: headers)
@@ -163,16 +163,16 @@ public final class GoogleDriveResolver: ShareResolver, @unchecked Sendable {
     static func pageError(_ r: HTTPResponse) -> CloudnError {
         let html = r.text
         if r.url.contains("accounts.google.com") || r.status == 401 || r.status == 403 && html.contains("ServiceLogin") {
-            return CloudnError("这个 Google 云端硬盘文件未公开分享（需设为「知道链接的任何人」可查看）")
+            return CloudnError(coreMessage("这个 Google 云端硬盘文件未公开分享（需设为「知道链接的任何人」可查看）"))
         }
-        if r.status == 404 { return CloudnError("Google 云端硬盘文件不存在或已被删除") }
+        if r.status == 404 { return CloudnError(coreMessage("Google 云端硬盘文件不存在或已被删除")) }
         if html.contains("Too many users") || html.contains("quota") || html.contains("配额") {
-            return CloudnError("这个文件下载人数过多，Google 暂时限制了下载，请稍后再试")
+            return CloudnError(coreMessage("这个文件下载人数过多，Google 暂时限制了下载，请稍后再试"))
         }
         if let m = Rx(#"<p class="uc-error-subcaption">(.*?)</p>"#).first(in: html) {
-            return CloudnError("Google 云端硬盘：\(Self.stripTags(m))")
+            return CloudnError(coreMessage("Google 云端硬盘：%1$@", "\(Self.stripTags(m))"))
         }
-        return CloudnError("Google 云端硬盘没有返回文件（HTTP \(r.status)），请确认链接已公开")
+        return CloudnError(coreMessage("Google 云端硬盘没有返回文件（HTTP %1$@），请确认链接已公开", "\(r.status)"))
     }
 
     static func fileName(fromDisposition disposition: String) -> String? {
@@ -194,12 +194,12 @@ public final class GoogleDriveResolver: ShareResolver, @unchecked Sendable {
 
     /// 原生文档：标题从查看页的 og:title 取
     private func docFile(kind: String, id: String, key: String) async throws -> ShareFile {
-        guard Self.exportFormat(kind) != nil else { throw CloudnError("Google 表单无法导出下载") }
+        guard Self.exportFormat(kind) != nil else { throw CloudnError(coreMessage("Google 表单无法导出下载")) }
         var url = "https://docs.google.com/\(kind)/d/\(id)/edit"
         if !key.isEmpty { url += "?resourcekey=\(key)" }
         let r = try await client.send(HTTPRequest(url: url, headers: [("User-Agent", Self.ua)]))
-        if r.url.contains("accounts.google.com") { throw CloudnError("这个 Google 文档未公开分享（需设为「知道链接的任何人」可查看）") }
-        guard r.isSuccess else { throw CloudnError("Google 文档无法打开（HTTP \(r.status)）") }
+        if r.url.contains("accounts.google.com") { throw CloudnError(coreMessage("这个 Google 文档未公开分享（需设为「知道链接的任何人」可查看）")) }
+        guard r.isSuccess else { throw CloudnError(coreMessage("Google 文档无法打开（HTTP %1$@）", "\(r.status)")) }
         var title = Rx(#"<meta property="og:title" content="([^"]*)""#).first(in: r.text).map(Self.decodeEntities) ?? ""
         if title.isEmpty {
             title = Rx(#"<title>([^<]*)</title>"#).first(in: r.text).map(Self.decodeEntities)?
@@ -261,10 +261,10 @@ public final class GoogleDriveResolver: ShareResolver, @unchecked Sendable {
         if !key.isEmpty { headers.append(("X-Goog-Drive-Resource-Keys", "\(id)/\(key)")) }
         let r = try await client.send(HTTPRequest(url: url, headers: headers))
         if r.url.contains("accounts.google.com") || r.status == 401 || r.status == 403 {
-            throw CloudnError("这个 Google 云端硬盘文件夹未公开分享（需设为「知道链接的任何人」可查看）")
+            throw CloudnError(coreMessage("这个 Google 云端硬盘文件夹未公开分享（需设为「知道链接的任何人」可查看）"))
         }
-        if r.status == 404 { throw CloudnError("Google 云端硬盘文件夹不存在或已被删除") }
-        guard r.isSuccess else { throw CloudnError("Google 云端硬盘文件夹打开失败（HTTP \(r.status)）") }
+        if r.status == 404 { throw CloudnError(coreMessage("Google 云端硬盘文件夹不存在或已被删除")) }
+        guard r.isSuccess else { throw CloudnError(coreMessage("Google 云端硬盘文件夹打开失败（HTTP %1$@）", "\(r.status)")) }
         return Self.parseFolderPage(r.text)
     }
 

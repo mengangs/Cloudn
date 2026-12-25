@@ -99,7 +99,7 @@ public final class Cloud189Resolver: ShareResolver, @unchecked Sendable {
     static let webAppKey = "600100422"
     static let userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-    static let expired = CloudnError("天翼云盘登录已失效，请到「我的」页重新登录", code: 401)
+    static let expired = CloudnError(coreMessage("天翼云盘登录已失效，请到「我的」页重新登录"), code: 401)
 
     actor State {
         /// 网页 Cookie → sessionKey（getUserBriefInfo 换来，只放内存）
@@ -198,13 +198,13 @@ public final class Cloud189Resolver: ShareResolver, @unchecked Sendable {
         let info = try await shareGet("/api/open/share/getShareInfoByCodeV2.action", [("shareCode", code)], code: code)
         var shareId = Self.idString(info["shareId"])
         if shareId.isEmpty {
-            guard !access.isEmpty else { throw CloudnError("此天翼云盘分享需要访问码，请填写后重新解析") }
+            guard !access.isEmpty else { throw CloudnError(coreMessage("此天翼云盘分享需要访问码，请填写后重新解析")) }
             let check = try await shareGet("/api/open/share/checkAccessCode.action", [("shareCode", code), ("accessCode", access)], code: code)
             shareId = Self.idString(check["shareId"])
-            guard !shareId.isEmpty else { throw CloudnError("天翼云盘访问码错误，请检查后重新解析") }
+            guard !shareId.isEmpty else { throw CloudnError(coreMessage("天翼云盘访问码错误，请检查后重新解析")) }
         }
         let meta = Self.shareMeta(info, shareId: shareId, accessCode: access)
-        guard !meta.fileId.isEmpty else { throw CloudnError("天翼云盘分享信息为空，链接可能已失效") }
+        guard !meta.fileId.isEmpty else { throw CloudnError(coreMessage("天翼云盘分享信息为空，链接可能已失效")) }
         return ShareSession(platform: .cloud189, shareId: code, stoken: meta.encoded,
                             title: meta.fileName.nilIfBlank ?? "天翼云盘分享", rootId: meta.fileId)
     }
@@ -222,7 +222,7 @@ public final class Cloud189Resolver: ShareResolver, @unchecked Sendable {
     }
 
     public func list(_ session: ShareSession, dirId: String) async throws -> [ShareFile] {
-        guard let meta = ShareMeta.decode(session.stoken) else { throw CloudnError("天翼云盘分享会话已失效，请重新解析") }
+        guard let meta = ShareMeta.decode(session.stoken) else { throw CloudnError(coreMessage("天翼云盘分享会话已失效，请重新解析")) }
         let dir = dirId.isEmpty ? meta.fileId : dirId
         // 单文件分享：根目录就是这个文件
         if !meta.isFolder && dir == meta.fileId {
@@ -266,15 +266,15 @@ public final class Cloud189Resolver: ShareResolver, @unchecked Sendable {
 
     /// 分享的直链：登录后 getFileDownloadUrl（dt=1 + shareId）→ 跟随 302
     public func downloadLink(_ session: ShareSession, file: ShareFile) async throws -> DownloadLink {
-        guard !file.isDirectory else { throw CloudnError("文件夹不能直接下载") }
-        guard let meta = ShareMeta.decode(session.stoken) else { throw CloudnError("天翼云盘分享会话已失效，请重新解析") }
+        guard !file.isDirectory else { throw CloudnError(coreMessage("文件夹不能直接下载")) }
+        guard let meta = ShareMeta.decode(session.stoken) else { throw CloudnError(coreMessage("天翼云盘分享会话已失效，请重新解析")) }
         let json = try await web("/api/open/file/getFileDownloadUrl.action", params: [("fileId", file.fid), ("dt", "1"), ("shareId", meta.shareId)])
         return try await downloadLink(json, name: file.name, size: file.size)
     }
 
     func downloadLink(_ json: JSON, name: String, size: Int64) async throws -> DownloadLink {
         guard let raw = json.string("fileDownloadUrl", "downloadUrl", "url").nilIfBlank else {
-            throw CloudnError("天翼云盘没有返回下载地址，可尝试先转存到自己的网盘")
+            throw CloudnError(coreMessage("天翼云盘没有返回下载地址，可尝试先转存到自己的网盘"))
         }
         let url = await resolveRedirect(Self.cleanDownloadURL(raw))
         return DownloadLink(fileName: name, url: url, size: size, headers: ["User-Agent": Self.userAgent])
@@ -299,7 +299,7 @@ public final class Cloud189Resolver: ShareResolver, @unchecked Sendable {
         let url = Self.webURL + path + "?" + Self.query(params + [("noCache", String(Double.random(in: 0..<1)))])
         let r = try await client.send(HTTPRequest(url: url, headers: shareHeaders(code)))
         guard let json = r.json, json.isObject else {
-            throw CloudnError(r.isSuccess ? "天翼云盘返回了无法识别的内容" : "天翼云盘请求失败（HTTP \(r.status)）")
+            throw CloudnError(r.isSuccess ? coreText("天翼云盘返回了无法识别的内容") : coreText("天翼云盘请求失败（HTTP %1$@）", "\(r.status)"))
         }
         if let err = Self.shareError(json) ?? Self.apiError(json, status: r.status) { throw err }
         return json
@@ -309,12 +309,12 @@ public final class Cloud189Resolver: ShareResolver, @unchecked Sendable {
         let code = json["res_code"].string.nilIfBlank ?? json["errorCode"].string
         switch code {
         case "", "0": return nil
-        case "ShareNotFound", "ShareInfoNotFound", "ShareNotFoundOrCancel", "ShareDirNotFound": return CloudnError("天翼云盘分享不存在或已被取消")
-        case "ShareExpiredError", "ShareExpire", "ShareOverdue": return CloudnError("天翼云盘分享已过期")
-        case "ShareAuditWaiting": return CloudnError("天翼云盘分享正在审核中，请稍后再试")
-        case "ShareAuditNotPass", "ShareAuditNotPassed": return CloudnError("天翼云盘分享未通过审核")
-        case "ShareAccessCodeError", "AccessCodeError", "ShareAccessCodeInvalid": return CloudnError("天翼云盘访问码错误，请检查后重新解析")
-        case "FileNotFound": return CloudnError("天翼云盘分享的文件已被删除")
+        case "ShareNotFound", "ShareInfoNotFound", "ShareNotFoundOrCancel", "ShareDirNotFound": return CloudnError(coreMessage("天翼云盘分享不存在或已被取消"))
+        case "ShareExpiredError", "ShareExpire", "ShareOverdue": return CloudnError(coreMessage("天翼云盘分享已过期"))
+        case "ShareAuditWaiting": return CloudnError(coreMessage("天翼云盘分享正在审核中，请稍后再试"))
+        case "ShareAuditNotPass", "ShareAuditNotPassed": return CloudnError(coreMessage("天翼云盘分享未通过审核"))
+        case "ShareAccessCodeError", "AccessCodeError", "ShareAccessCodeInvalid": return CloudnError(coreMessage("天翼云盘访问码错误，请检查后重新解析"))
+        case "FileNotFound": return CloudnError(coreMessage("天翼云盘分享的文件已被删除"))
         default: return nil
         }
     }
@@ -330,7 +330,7 @@ public final class Cloud189Resolver: ShareResolver, @unchecked Sendable {
 
     func session() async throws -> Auth {
         guard let raw = await credentials.cookie(for: .cloud189)?.nilIfBlank, let cred = Cloud189Credential.parse(raw) else {
-            throw CloudnError("天翼云盘需要登录后才能下载，请到「我的」页登录天翼云盘")
+            throw CloudnError(coreMessage("天翼云盘需要登录后才能下载，请到「我的」页登录天翼云盘"))
         }
         if cred.isCookie {
             if let key = await state.webKey(raw) { return Auth(raw: raw, cred: cred, sessionKey: key) }
@@ -397,11 +397,11 @@ public final class Cloud189Resolver: ShareResolver, @unchecked Sendable {
                               headers: [("Accept", "application/json;charset=UTF-8"), ("User-Agent", userAgent),
                                         ("X-Request-ID", UUID().uuidString.lowercased())])
         let r = try await client.send(req)
-        guard let json = r.json, json.isObject else { throw CloudnError("天翼云盘登录失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("天翼云盘登录失败（HTTP %1$@）", "\(r.status)")) }
         let key = json["sessionKey"].string
         guard !key.isEmpty else {
             let msg = json.string("res_message", "errorMsg", "message", "msg")
-            throw CloudnError(msg.isEmpty ? "天翼云盘登录失败" : "天翼云盘登录失败：\(msg)")
+            throw CloudnError(msg.isEmpty ? coreText("天翼云盘登录失败") : coreText("天翼云盘登录失败：%1$@", "\(msg)"))
         }
         return Cloud189Credential(accessToken: json["accessToken"].string, refreshToken: json["refreshToken"].string,
                                   sessionKey: key, sessionSecret: json["sessionSecret"].string, loginName: json["loginName"].string)
@@ -489,18 +489,18 @@ public final class Cloud189Resolver: ShareResolver, @unchecked Sendable {
         let resCode = json["res_code"].string
         let code = (resCode.isEmpty || resCode == "0") ? (json["errorCode"].string.nilIfBlank ?? json["errorVO"]["errorCode"].string) : resCode
         if code.isEmpty {
-            return (200..<300).contains(status) || status == 0 ? nil : CloudnError("天翼云盘请求失败（HTTP \(status)）", code: status)
+            return (200..<300).contains(status) || status == 0 ? nil : CloudnError(coreMessage("天翼云盘请求失败（HTTP %1$@）", "\(status)"), code: status)
         }
         let message = json.string("res_message", "errorMsg", "message", "msg").nilIfBlank ?? json["errorVO"]["errorMsg"].string
         switch code {
         case "InvalidSessionKey", "UserInvalidOpenToken", "InvalidAccessToken", "NotLogin", "UserNotLogin": return expired
-        case "FileAlreadyExists", "FolderAlreadyExists", "FileAlreadyExist": return CloudnError("目标位置已有同名文件")
-        case "FileNotFound", "FolderNotFound": return CloudnError("文件不存在或已被删除")
-        case "InsufficientStorageSpace": return CloudnError("天翼云盘空间不足")
-        case "ShareCreateOverload": return CloudnError("今日分享次数已达上限，请明天再试")
-        case "PermissionDenied", "NoPermission": return CloudnError("没有权限执行此操作")
-        case "UserDayFlowOverLimited": return CloudnError("天翼云盘今日上传流量已用完")
-        default: return CloudnError(message.isEmpty ? "天翼云盘请求失败（\(code)）" : "天翼云盘：\(message)")
+        case "FileAlreadyExists", "FolderAlreadyExists", "FileAlreadyExist": return CloudnError(coreMessage("目标位置已有同名文件"))
+        case "FileNotFound", "FolderNotFound": return CloudnError(coreMessage("文件不存在或已被删除"))
+        case "InsufficientStorageSpace": return CloudnError(coreMessage("天翼云盘空间不足"))
+        case "ShareCreateOverload": return CloudnError(coreMessage("今日分享次数已达上限，请明天再试"))
+        case "PermissionDenied", "NoPermission": return CloudnError(coreMessage("没有权限执行此操作"))
+        case "UserDayFlowOverLimited": return CloudnError(coreMessage("天翼云盘今日上传流量已用完"))
+        default: return CloudnError(message.isEmpty ? coreText("天翼云盘请求失败（%1$@）", "\(code)") : coreText("天翼云盘：%1$@", "\(message)"))
         }
     }
 
@@ -518,7 +518,7 @@ public final class Cloud189Resolver: ShareResolver, @unchecked Sendable {
                 continue
             }
             guard let json = r.json, json.isObject else {
-                throw CloudnError(r.isSuccess ? "天翼云盘返回了无法识别的内容" : "天翼云盘请求失败（HTTP \(r.status)）")
+                throw CloudnError(r.isSuccess ? coreText("天翼云盘返回了无法识别的内容") : coreText("天翼云盘请求失败（HTTP %1$@）", "\(r.status)"))
             }
             if let err = Self.apiError(json, status: r.status) { throw err }
             return json
@@ -533,7 +533,7 @@ public final class Cloud189Resolver: ShareResolver, @unchecked Sendable {
 /// 校验通过后服务端下发 DEVICEID Cookie，按账号存下来，下次登录带上就不再要求短信。
 struct Cloud189Login: PasswordLogin {
     let client: HTTPClient
-    var accountHint: String { "手机号 / 邮箱" }
+    var accountHint: String { coreText("手机号 / 邮箱") }
     var supportsSMS: Bool { true }
 
     typealias R = Cloud189Resolver
@@ -675,7 +675,7 @@ struct Cloud189Login: PasswordLogin {
 
     func login(account: String, password: String) async throws -> String {
         let account = account.trimmed
-        guard !account.isEmpty, !password.isEmpty else { throw CloudnError("请输入天翼云盘账号和密码") }
+        guard !account.isEmpty, !password.isEmpty else { throw CloudnError(coreMessage("请输入天翼云盘账号和密码")) }
         let jar = Jar(deviceId: Self.savedDeviceId(account))
         let finger = Self.finger
         var params = try await loginParams(jar: jar, finger: finger)
@@ -685,7 +685,7 @@ struct Cloud189Login: PasswordLogin {
         let pubKey = conf["data"]["pubKey"].string
         let pre = conf["data"]["pre"].string
         guard !pubKey.isEmpty, let user = Cloud189RSA.encryptHex(account, publicKey: pubKey),
-              let pass = Cloud189RSA.encryptHex(password, publicKey: pubKey) else { throw CloudnError("天翼云盘登录失败：获取加密公钥失败") }
+              let pass = Cloud189RSA.encryptHex(password, publicKey: pubKey) else { throw CloudnError(coreMessage("天翼云盘登录失败：获取加密公钥失败")) }
         let rsaUser = pre + user
         let rsaPass = pre + pass
 
@@ -695,7 +695,7 @@ struct Cloud189Login: PasswordLogin {
                                                    headers: headers(params, jar: jar, finger: finger, url: needURL)))
         jar.merge(need.cookies)
         if need.text.trimmed != "0" && !need.text.trimmed.isEmpty {
-            throw CloudnError("天翼云盘要求输入图形验证码，请改用网页登录")
+            throw CloudnError(coreMessage("天翼云盘要求输入图形验证码，请改用网页登录"))
         }
         if params.paramId.isEmpty { params.paramId = try await paramId(params, jar: jar, finger: finger) }
 
@@ -713,7 +713,7 @@ struct Cloud189Login: PasswordLogin {
             Self.pending.set(SecondAuth(account: account, lt: params.lt, reqId: params.reqId, paramId: params.paramId,
                                         referer: params.referer, userName: rsaUser, pubKey: pubKey, pre: pre, mobile: mobile,
                                         cookie: jar.header, deviceId: jar.deviceId, finger: finger))
-            throw CloudnError("天翼云盘要求验证新设备：请切换到「短信验证码」，获取验证码后登录")
+            throw CloudnError(coreMessage("天翼云盘要求验证新设备：请切换到「短信验证码」，获取验证码后登录"))
         }
         if let err = Self.loginError(result) { throw err }
         Self.pending.set(nil)
@@ -724,24 +724,24 @@ struct Cloud189Login: PasswordLogin {
     static func loginError(_ json: JSON) -> CloudnError? {
         let result = json["result"].int
         let msg = json.string("msg", "message")
-        if result == secondAuthResult { return CloudnError("天翼云盘要求短信验证新设备，请改用网页登录") }
+        if result == secondAuthResult { return CloudnError(coreMessage("天翼云盘要求短信验证新设备，请改用网页登录")) }
         if result == 0 && !json["toUrl"].string.isEmpty { return nil }
-        if msg.contains("验证码") { return CloudnError("天翼云盘要求输入验证码，请改用网页登录") }
-        return CloudnError(msg.isEmpty ? "天翼云盘登录失败" : "天翼云盘登录失败：\(msg)")
+        if msg.contains("验证码") { return CloudnError(coreMessage("天翼云盘要求输入验证码，请改用网页登录")) }
+        return CloudnError(msg.isEmpty ? coreText("天翼云盘登录失败") : coreText("天翼云盘登录失败：%1$@", "\(msg)"))
     }
 
     // MARK: 短信验证码（新设备二次校验）
 
     func sendSMS(phone: String) async throws -> SMSChallenge {
         guard let auth = Self.pending.get() else {
-            throw CloudnError("天翼云盘的短信验证码用于验证新设备：请先用「账号密码」登录，提示验证新设备后再回来获取验证码")
+            throw CloudnError(coreMessage("天翼云盘的短信验证码用于验证新设备：请先用「账号密码」登录，提示验证新设备后再回来获取验证码"))
         }
         let jar = auth.jar
         let req = Self.sendSMSRequest(auth, cookie: jar.header(for: Self.sendSMSURL))
         let r = try await client.send(req)
         jar.merge(r.cookies)
-        guard let json = r.json, json.isObject else { throw CloudnError("天翼云盘发送验证码失败（HTTP \(r.status)）") }
-        if let err = Self.smsError(json, action: "发送验证码") { throw err }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("天翼云盘发送验证码失败（HTTP %1$@）", "\(r.status)")) }
+        if let err = Self.smsError(json, action: coreText("发送验证码")) { throw err }
         var next = auth
         next.cookie = jar.header
         next.deviceId = jar.deviceId
@@ -751,20 +751,20 @@ struct Cloud189Login: PasswordLogin {
 
     func loginSMS(_ challenge: SMSChallenge, code: String) async throws -> String {
         let code = code.trimmed
-        guard !code.isEmpty else { throw CloudnError("请输入短信验证码") }
-        guard let auth = SecondAuth(state: challenge.state) else { throw CloudnError("验证码已失效，请重新获取") }
-        guard let epd = Cloud189RSA.encryptHex(code, publicKey: auth.pubKey) else { throw CloudnError("天翼云盘登录失败：加密验证码失败") }
+        guard !code.isEmpty else { throw CloudnError(coreMessage("请输入短信验证码")) }
+        guard let auth = SecondAuth(state: challenge.state) else { throw CloudnError(coreMessage("验证码已失效，请重新获取")) }
+        guard let epd = Cloud189RSA.encryptHex(code, publicKey: auth.pubKey) else { throw CloudnError(coreMessage("天翼云盘登录失败：加密验证码失败")) }
         let jar = auth.jar
         let req = Self.submitSMSRequest(auth, epd: auth.pre + epd, cookie: jar.header(for: Self.submitSMSURL))
         let r = try await client.send(req)
         jar.merge(r.cookies)
         // 校验通过后下发 DEVICEID：存下来，下次密码登录就不再要求短信
         Self.saveDeviceId(jar.deviceId, account: auth.account)
-        guard let json = r.json, json.isObject else { throw CloudnError("天翼云盘验证失败（HTTP \(r.status)）") }
-        if let err = Self.smsError(json, action: "验证") { throw err }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("天翼云盘验证失败（HTTP %1$@）", "\(r.status)")) }
+        if let err = Self.smsError(json, action: coreText("验证")) { throw err }
         guard let toUrl = json["toUrl"].string.nilIfBlank else {
             let msg = json.string("msg", "message")
-            throw CloudnError(msg.isEmpty ? "天翼云盘验证失败，请重新用账号密码登录" : "天翼云盘验证失败：\(msg)")
+            throw CloudnError(msg.isEmpty ? coreText("天翼云盘验证失败，请重新用账号密码登录") : coreText("天翼云盘验证失败：%1$@", "\(msg)"))
         }
         Self.pending.set(nil)
         return try await R.sessionForPC(redirectURL: toUrl, client: client).serialized
@@ -792,20 +792,20 @@ struct Cloud189Login: PasswordLogin {
         let result = json["result"].string
         guard !result.isEmpty, result != "0" else { return nil }
         let msg = json.string("msg", "message")
-        if msg.contains("图形") || msg.lowercased().contains("captcha") { return CloudnError("天翼云盘要求输入图形验证码，请改用网页登录") }
+        if msg.contains("图形") || msg.lowercased().contains("captcha") { return CloudnError(coreMessage("天翼云盘要求输入图形验证码，请改用网页登录")) }
         if msg.contains("过期") || msg.contains("失效") || msg.contains("超时") {
             pending.set(nil)
-            return CloudnError("天翼云盘登录已超时，请重新用账号密码登录后再获取验证码")
+            return CloudnError(coreMessage("天翼云盘登录已超时，请重新用账号密码登录后再获取验证码"))
         }
-        return CloudnError(msg.isEmpty ? "天翼云盘\(action)失败（\(result)）" : "天翼云盘\(action)失败：\(msg)")
+        return CloudnError(msg.isEmpty ? coreText("天翼云盘%1$@失败（%2$@）", "\(action)", "\(result)") : coreText("天翼云盘%1$@失败：%2$@", "\(action)", "\(msg)"))
     }
 
     /// 打码手机号（如 138****8000）直接展示；加密串不展示
     static func sentMessage(mobile: String) -> String {
         if mobile.count <= 16, mobile.contains("*"), mobile.allSatisfy({ $0.isNumber || $0 == "*" }) {
-            return "验证码已发送到 \(mobile)，用于验证新设备"
+            return coreText("验证码已发送到 %1$@，用于验证新设备", "\(mobile)")
         }
-        return "验证码已发送到账号绑定的手机，用于验证新设备"
+        return coreText("验证码已发送到账号绑定的手机，用于验证新设备")
     }
 
     // MARK: 请求
@@ -827,7 +827,7 @@ struct Cloud189Login: PasswordLogin {
     private func postJSON(_ url: String, _ form: [(String, String)], params: LoginParams?, jar: Jar, finger: String) async throws -> JSON {
         let r = try await client.send(.postForm(url, form, headers: headers(params, jar: jar, finger: finger, url: url)))
         jar.merge(r.cookies)
-        guard let json = r.json, json.isObject else { throw CloudnError("天翼云盘登录失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("天翼云盘登录失败（HTTP %1$@）", "\(r.status)")) }
         return json
     }
 
@@ -848,7 +848,7 @@ struct Cloud189Login: PasswordLogin {
             body = r.text
             break
         }
-        guard let params = Self.parseLoginParams(finalURL: url, page: body) else { throw CloudnError("天翼云盘登录失败：获取登录参数失败") }
+        guard let params = Self.parseLoginParams(finalURL: url, page: body) else { throw CloudnError(coreMessage("天翼云盘登录失败：获取登录参数失败")) }
         return params
     }
 
@@ -876,7 +876,7 @@ struct Cloud189Login: PasswordLogin {
                                       params: p, jar: jar, finger: finger)
         guard let id = json["data"]["paramId"].string.nilIfBlank else {
             let msg = json.string("msg", "message")
-            throw CloudnError(msg.isEmpty ? "天翼云盘登录失败：获取登录参数失败" : "天翼云盘登录失败：\(msg)")
+            throw CloudnError(msg.isEmpty ? coreText("天翼云盘登录失败：获取登录参数失败") : coreText("天翼云盘登录失败：%1$@", "\(msg)"))
         }
         return id
     }

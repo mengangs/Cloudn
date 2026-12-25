@@ -23,7 +23,7 @@ struct TumblrParser: VideoParser {
             let expanded = try await OverseasHTTP.expandShareLink(link.url, until: Self.subdomainRx, site: "Tumblr")
             target = Self.blogAndID(expanded)
         }
-        guard let target else { throw VideoParseError(.unsupported, "无法从链接中识别 Tumblr 帖子") }
+        guard let target else { throw VideoParseError(.unsupported, coreMessage("无法从链接中识别 Tumblr 帖子")) }
         let blog = target.blog
         let id = target.id
 
@@ -31,11 +31,11 @@ struct TumblrParser: VideoParser {
             let items = Self.items(post)
             if !items.isEmpty { return build(post: post, blog: blog, id: id, items: items, pageTitle: "") }
             if Self.hasExternalVideo(post) {
-                throw VideoParseError(.unsupported, "该帖子的视频来自外部网站，请到原站解析")
+                throw VideoParseError(.unsupported, coreMessage("该帖子的视频来自外部网站，请到原站解析"))
             }
         }
         let page = try await fetchPage(blog: blog, id: id)
-        if page.items.isEmpty { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        if page.items.isEmpty { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         return build(post: JSON(nil), blog: blog, id: id, items: page.items, pageTitle: page.title)
     }
 
@@ -48,7 +48,7 @@ struct TumblrParser: VideoParser {
         let headers: [(String, String)] = [("Accept", "application/json"), ("Authorization", "Bearer \(token)"),
                                            ("Referer", Self.referer), ("User-Agent", VideoHTTP.uaChrome)]
         let r = try await OverseasHTTP.send(.get(url, headers: headers), site: "Tumblr")
-        if r.status == 404 { throw VideoParseError(.notFound, "帖子不存在或已删除（HTTP 404）") }
+        if r.status == 404 { throw VideoParseError(.notFound, coreMessage("帖子不存在或已删除（HTTP 404）")) }
         guard r.isSuccess, let json = r.json else { return nil }
         let post = json["response"]["timeline"]["elements"][0]
         return post.isObject ? post : nil
@@ -57,11 +57,11 @@ struct TumblrParser: VideoParser {
     private func fetchPage(blog: String, id: String) async throws -> (items: [Item], title: String) {
         let url = "https://\(blog).tumblr.com/post/\(id)"
         let r = try await OverseasHTTP.send(.get(url, headers: [("User-Agent", "WhatsApp/2.0")]), site: "Tumblr")
-        if r.status == 404 { throw VideoParseError(.notFound, "帖子不存在或已删除（HTTP 404）") }
+        if r.status == 404 { throw VideoParseError(.notFound, coreMessage("帖子不存在或已删除（HTTP 404）")) }
         if Rx(#"(?:tumblr\.com|^)/(?:safe-mode|login_required|blog/view)"#).matches(r.url) {
-            throw VideoParseError(.unknown, "该帖子仅登录后可见（敏感内容或仅限仪表盘），暂不支持登录 Tumblr")
+            throw VideoParseError(.unknown, coreMessage("该帖子仅登录后可见（敏感内容或仅限仪表盘），暂不支持登录 Tumblr"))
         }
-        guard r.isSuccess else { throw VideoParseError(.unknown, "Tumblr 页面请求失败（HTTP \(r.status)）") }
+        guard r.isSuccess else { throw VideoParseError(.unknown, coreMessage("Tumblr 页面请求失败（HTTP %1$@）", "\(r.status)")) }
         return (Self.pageItems(r.text), Self.pageTitle(r.text))
     }
 

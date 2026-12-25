@@ -36,7 +36,7 @@ struct XiaohongshuParser: VideoParser {
         let html = try await fetchPage("\(Self.home)/explore/\(link.id)\(Self.query(of: link.url))", headers: exploreHeaders(cookie))
         let state = try Self.initialState(html)
         let note = state["note"]["noteDetailMap"][link.id]["note"]
-        guard note.isObject else { throw VideoParseError(.notFound, "小红书页面里没有该笔记数据") }
+        guard note.isObject else { throw VideoParseError(.notFound, coreMessage("小红书页面里没有该笔记数据")) }
         return try await build(link, note: note, author: note["user"]["nickname"].string, coverCandidates: [], cookie: cookie)
     }
 
@@ -45,7 +45,7 @@ struct XiaohongshuParser: VideoParser {
         let root = try Self.initialState(html)["noteData"]
         // discovery 比 explore 多嵌一层：noteData.data.noteData
         let note = root["data"]["noteData"]
-        guard note.isObject else { throw VideoParseError(.notFound, "小红书分享链接失效或内容已删除") }
+        guard note.isObject else { throw VideoParseError(.notFound, coreMessage("小红书分享链接失效或内容已删除")) }
         let preload = root["normalNotePreloadData"]["imagesList"].array.map { $0.string("urlSizeLarge", "url") }.filter { !$0.isEmpty }
         // discovery 形态的昵称字段是大写 N 的 nickName
         return try await build(link, note: note, author: note["user"]["nickName"].string, coverCandidates: preload, cookie: cookie)
@@ -64,7 +64,7 @@ struct XiaohongshuParser: VideoParser {
             medias += DomesticVariant.medias(Self.videoVariants(note), base: base, headers: headers)
         } else if note["video"].isObject {
             // 是视频笔记却没取到直链：明确报错，别把封面当成作品图返回
-            throw VideoParseError(.unknown, "小红书视频笔记没有取到视频直链")
+            throw VideoParseError(.unknown, coreMessage("小红书视频笔记没有取到视频直链"))
         } else {
             let resolved = await resolveImages(rawImages, headers: headers)
             let lives = note["imageList"].array.filter { !Self.rawImageURL($0).isEmpty }.map(Self.liveVideoURL)
@@ -75,10 +75,10 @@ struct XiaohongshuParser: VideoParser {
                     medias.append(VideoMedia(url: lives[i], kind: .video, fileName: "\(base)_\(i + 1)_live.mp4", headers: headers, quality: "实况"))
                 }
             }
-            if resolved.fallbacks > 0 { notice = "\(resolved.fallbacks) 张图片没有可用的去水印原图，已改用平台地址（可能带水印）" }
+            if resolved.fallbacks > 0 { notice = coreText("%1$@ 张图片没有可用的去水印原图，已改用平台地址（可能带水印）", "\(resolved.fallbacks)") }
             cover = resolved.urls.first ?? ""
         }
-        guard !medias.isEmpty else { throw VideoParseError(.notFound, "小红书笔记里没有可下载的内容") }
+        guard !medias.isEmpty else { throw VideoParseError(.notFound, coreMessage("小红书笔记里没有可下载的内容")) }
         return VideoParseResult(platform: .xiaohongshu, title: title, author: author, avatar: note["user"]["avatar"].string,
                                 cover: cover, text: note["desc"].string, timestamp: note["time"].int64 / 1000, url: link.url,
                                 medias: medias, notice: notice)
@@ -90,9 +90,9 @@ struct XiaohongshuParser: VideoParser {
     private func fetchPage(_ url: String, headers: [String: String]) async throws -> String {
         let r = try await VideoHTTP.send(.get(url, headers: headers.sortedPairs))
         if Self.isLoginWall(r.url) {
-            throw VideoParseError(.unsupported, "小红书要求登录后才能查看笔记内容，请先到「我的」页登录小红书")
+            throw VideoParseError(.unsupported, coreMessage("小红书要求登录后才能查看笔记内容，请先到「我的」页登录小红书"))
         }
-        try VideoHTTP.requireSuccess(r, "小红书笔记")
+        try VideoHTTP.requireSuccess(r, coreText("小红书笔记"))
         return r.text
     }
 
@@ -137,10 +137,10 @@ struct XiaohongshuParser: VideoParser {
     /// `window.__INITIAL_STATE__`；JSON 里混有裸的 `undefined`，先替换成 null
     static func initialState(_ html: String) throws -> JSON {
         guard let raw = VideoHTTP.extractInlineJSON(html, key: "window.__INITIAL_STATE__") else {
-            throw VideoParseError(.unknown, "小红书页面里没有笔记数据（可能被风控拦截或页面改版）")
+            throw VideoParseError(.unknown, coreMessage("小红书页面里没有笔记数据（可能被风控拦截或页面改版）"))
         }
         let fixed = Rx(#"(?<=[:\[,])\s*undefined\s*(?=[,\]}])"#).replacing(in: raw, with: "null")
-        guard let json = JSON(text: fixed), json.isObject else { throw VideoParseError(.unknown, "小红书页面数据解析失败") }
+        guard let json = JSON(text: fixed), json.isObject else { throw VideoParseError(.unknown, coreMessage("小红书页面数据解析失败")) }
         return json
     }
 

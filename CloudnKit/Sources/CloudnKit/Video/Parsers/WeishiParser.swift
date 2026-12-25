@@ -11,14 +11,14 @@ struct WeishiParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let id = link.id
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法识别微视链接") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法识别微视链接")) }
         let payload = try await VideoHTTP.getJSON("https://h5.weishi.qq.com/webapp/json/weishi/WSH5GetPlayPage?feedid=\(id)",
-                                                  headers: headers, what: "微视作品")
+                                                  headers: headers, what: coreText("微视作品"))
         let feed = try Self.feed(payload)
         let title = feed["feed_desc_withat"].string.nilIfBlank ?? feed["feed_desc"].string
         let base = FileNames.base(title, fallback: "weishi_\(id)")
         let videoURL = feed["video_url"].string
-        guard !videoURL.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        guard !videoURL.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         let media = VideoMedia(url: videoURL, kind: .video, fileName: "\(base).mp4", headers: headers)
         let poster = feed["poster"]
         return VideoParseResult(platform: platform, title: title, author: poster["nick"].string, avatar: poster["avatar"].string,
@@ -31,12 +31,12 @@ struct WeishiParser: VideoParser {
     static func feed(_ payload: JSON) throws -> JSON {
         if payload["ret"].int != 0 {
             let msg = payload["msg"].string
-            throw VideoParseError(.unknown, "微视返回错误：\(msg.isEmpty ? "未知错误" : msg)")
+            throw VideoParseError(.unknown, coreMessage("微视返回错误：%1$@", "\(msg.isEmpty ? coreText("未知错误") : msg)"))
         }
         let errmsg = payload["data"]["errmsg"].string
-        if !errmsg.isEmpty { throw VideoParseError(.notFound, "微视：\(errmsg)") }
+        if !errmsg.isEmpty { throw VideoParseError(.notFound, coreMessage("微视：%1$@", "\(errmsg)")) }
         let feed = payload["data"]["feeds"][0]
-        guard feed.isObject else { throw VideoParseError(.notFound, "微视作品不存在或已删除") }
+        guard feed.isObject else { throw VideoParseError(.notFound, coreMessage("微视作品不存在或已删除")) }
         return feed
     }
 }

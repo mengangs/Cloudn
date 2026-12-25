@@ -13,14 +13,14 @@ struct KgeParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let sid = link.id
-        guard !sid.isEmpty else { throw VideoParseError(.unsupported, "无法识别全民K歌链接") }
+        guard !sid.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法识别全民K歌链接")) }
         let url = "https://kg.qq.com/node/play?s=\(sid.urlQueryEncoded)"
-        let html = try await VideoHTTP.getText(url, headers: headers, what: "全民K歌作品页")
+        let html = try await VideoHTTP.getText(url, headers: headers, what: coreText("全民K歌作品页"))
         guard let detail = Self.detail(fromHTML: html) else {
-            throw VideoParseError(.notFound, "全民K歌页面里没有作品数据（作品可能已删除或设为私密）")
+            throw VideoParseError(.notFound, coreMessage("全民K歌页面里没有作品数据（作品可能已删除或设为私密）"))
         }
         guard let media = Self.media(detail, headers: headers, fallbackName: "kge_\(sid)") else {
-            throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频")
+            throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频"))
         }
         let title = Self.title(detail)
         return VideoParseResult(platform: platform, title: title, author: detail["nick"].string, avatar: detail["avatar"].string,

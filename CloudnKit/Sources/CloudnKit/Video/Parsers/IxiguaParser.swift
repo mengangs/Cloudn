@@ -28,7 +28,7 @@ struct IxiguaParser: VideoParser {
             let start = link.id.isEmpty ? link.url : "https://v.ixigua.com/\(link.id)/"
             id = try await resolveShare(start)
         }
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法识别西瓜视频链接") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法识别西瓜视频链接")) }
 
         if let result = try? await parsePC(id) { return result }
         return try await parseShare(id)
@@ -42,11 +42,11 @@ struct IxiguaParser: VideoParser {
             if let id = Self.idRx.first(in: current) { return id }
         }
         if let id = Self.idRx.first(in: current) { return id }
-        throw VideoParseError(.unsupported, "西瓜视频分享链接展开失败，请复制完整链接后重试")
+        throw VideoParseError(.unsupported, coreMessage("西瓜视频分享链接展开失败，请复制完整链接后重试"))
     }
 
     private func parsePC(_ id: String) async throws -> VideoParseResult? {
-        let html = try await VideoHTTP.getText("https://www.ixigua.com/\(id)", headers: pageHeaders, what: "西瓜视频作品页")
+        let html = try await VideoHTTP.getText("https://www.ixigua.com/\(id)", headers: pageHeaders, what: coreText("西瓜视频作品页"))
         guard let video = Self.packerVideo(fromHTML: html) else { return nil }
         let variants = Self.variants(video["videoResource"])
         guard !variants.isEmpty else { return nil }
@@ -62,12 +62,12 @@ struct IxiguaParser: VideoParser {
 
     private func parseShare(_ id: String) async throws -> VideoParseResult {
         let url = "https://m.ixigua.com/douyin/share/video/\(id)?aweme_type=107&schema_type=1&utm_source=copy&utm_campaign=client_share&utm_medium=android&app=aweme"
-        let html = try await VideoHTTP.getText(url, headers: pageHeaders, what: "西瓜视频分享页")
+        let html = try await VideoHTTP.getText(url, headers: pageHeaders, what: coreText("西瓜视频分享页"))
         guard let item = Self.routerItem(fromHTML: html) else {
-            throw VideoParseError(.blocked, "西瓜视频拦截了本次请求或作品已删除，请稍后重试")
+            throw VideoParseError(.blocked, coreMessage("西瓜视频拦截了本次请求或作品已删除，请稍后重试"))
         }
         guard let play = Self.routerPlayURL(item) else {
-            throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频")
+            throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频"))
         }
         let title = item["desc"].string
         let base = FileNames.base(title, fallback: "ixigua_\(id)")

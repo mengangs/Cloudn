@@ -15,7 +15,7 @@ extension AppModel {
         }
         downloads.enqueue(DownloadRequest(url: mirrored, headers: headers, fileName: name, folder: folder,
                                           expectedSize: size, source: "GitHub", group: group))
-        show("已加入下载")
+        show(l10n("已加入下载"))
     }
 
     /// Release 附件：私有仓库带 Token 走 API 地址（浏览器下载地址对私有仓库是 404），公开仓库照常（可走镜像）
@@ -26,7 +26,7 @@ extension AppModel {
         }
         downloads.enqueue(DownloadRequest(url: asset.apiURL, headers: asset.privateDownloadHeaders(token: token), fileName: asset.name,
                                           folder: folder, expectedSize: asset.size, source: "GitHub"))
-        show("已加入下载")
+        show(l10n("已加入下载"))
     }
 
     /// GitHub 文件最近一次的下载任务（按文件名与目录对上）
@@ -48,14 +48,14 @@ struct GitHubAccountView: View {
         let shown = query.isEmpty ? repos : repos.filter { $0.name.localizedCaseInsensitiveContains(query) }
         List {
             if let error {
-                EmptyStateCard(icon: .warning, title: "加载失败", detail: error, actionTitle: "重试") {
+                EmptyStateCard(icon: .warning, title: l10n("加载失败"), detail: error, actionTitle: l10n("重试")) {
                     Task { await load() }
                 }
                 .inList()
             } else if !loading && repos.isEmpty {
-                EmptyStateCard(icon: .folder, title: "还没有仓库").inList()
+                EmptyStateCard(icon: .folder, title: l10n("还没有仓库")).inList()
             } else if !query.isEmpty && shown.isEmpty {
-                EmptyStateCard(icon: .search, title: "没有匹配的仓库", detail: "没有名字包含「\(query)」的仓库").inList()
+                EmptyStateCard(icon: .search, title: l10n("没有匹配的仓库"), detail: l10n("没有名字包含「%1$@」的仓库", "\(query)")).inList()
             }
             ForEach(shown) { repo in
                 NavigationLink {
@@ -82,7 +82,7 @@ struct GitHubAccountView: View {
         .readableWidth()
         .background(Color.paper)
         .overlay { if loading { Spinner(size: 28) } }
-        .searchable(text: $query, prompt: "搜索仓库")
+        .searchable(text: $query, prompt: l10n("搜索仓库"))
         .navigationTitle(owner)
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -130,7 +130,7 @@ struct GitHubRepoView: View {
             if let info {
                 VStack(spacing: 0) {
                     Picker("", selection: $tab) {
-                        ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                        ForEach(Tab.allCases) { Text(l10n($0.rawValue)).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .padding(.horizontal)
@@ -146,14 +146,14 @@ struct GitHubRepoView: View {
             } else if let error {
                 ScrollView {
                     VStack(spacing: 12) {
-                        EmptyStateCard(icon: .warning, title: "无法打开仓库", detail: error, actionTitle: "重试") {
+                        EmptyStateCard(icon: .warning, title: l10n("无法打开仓库"), detail: error, actionTitle: l10n("重试")) {
                             self.error = nil
                             Task { await loadInfo() }
                         }
                         // 提示要填 Token 的（接口限额、私有仓库）：直接给入口
                         if error.contains("Token") {
                             NavigationLink { GitHubSettingsView() } label: {
-                                Label { Text("填写 GitHub Token") } icon: { Image(icon: .gear) }
+                                Label { Text(l10n("填写 GitHub Token")) } icon: { Image(icon: .gear) }
                             }
                             .buttonStyle(PillButtonStyle(kind: .secondary, height: 38))
                         }
@@ -201,7 +201,7 @@ struct GitHubDirectoryView: View {
                     .listRowBackground(Color.clear)
             }
             if let error {
-                EmptyStateCard(icon: .warning, title: "加载失败", detail: error, actionTitle: "重试") {
+                EmptyStateCard(icon: .warning, title: l10n("加载失败"), detail: error, actionTitle: l10n("重试")) {
                     Task { await load() }
                 }
                 .inList()
@@ -270,7 +270,7 @@ struct GitHubDirectoryView: View {
     }
 
     private func download(_ entry: GitHubEntry) {
-        guard !entry.downloadURL.isEmpty else { return app.show("该文件没有下载地址（可能是子模块或符号链接）", error: true) }
+        guard !entry.downloadURL.isEmpty else { return app.show(l10n("该文件没有下载地址（可能是子模块或符号链接）"), error: true) }
         app.downloadGitHubFile(url: entry.downloadURL, name: entry.name, size: entry.size, folder: repo)
     }
 }
@@ -289,24 +289,24 @@ struct GitHubReleasesView: View {
     var body: some View {
         List {
             if let error {
-                EmptyStateCard(icon: .warning, title: "加载失败", detail: error, actionTitle: "重试") {
+                EmptyStateCard(icon: .warning, title: l10n("加载失败"), detail: error, actionTitle: l10n("重试")) {
                     Task { await load() }
                 }
                 .inList()
             } else if releases.isEmpty && !loading {
-                EmptyStateCard(icon: .tag, title: "没有发布版本").inList()
+                EmptyStateCard(icon: .tag, title: l10n("没有发布版本")).inList()
             }
             ForEach(releases) { release in
                 Section {
                     if release.assets.isEmpty {
-                        Text("没有附件").foregroundStyle(Color.ink3).paperRow()
+                        Text(l10n("没有附件")).foregroundStyle(Color.ink3).paperRow()
                     }
                     ForEach(release.assets) { asset in
                         HStack(spacing: 12) {
                             FileIcon(name: asset.name)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(asset.name).lineLimit(2).truncationMode(.middle).foregroundStyle(Color.ink)
-                                Text("\(ByteFormat.string(asset.size)) · 下载 \(asset.downloads) 次").font(.caption).foregroundStyle(Color.ink3)
+                                Text(l10n("%1$@ · 下载 %2$@ 次", "\(ByteFormat.string(asset.size))", "\(asset.downloads)")).font(.caption).foregroundStyle(Color.ink3)
                             }
                             Spacer(minLength: 0)
                             DownloadStateControl(item: app.gitHubDownload(name: asset.name, folder: repo)) {
@@ -316,7 +316,7 @@ struct GitHubReleasesView: View {
                         .paperRow()
                     }
                     if !release.notes.isEmpty {
-                        DisclosureGroup("更新说明") {
+                        DisclosureGroup(l10n("更新说明")) {
                             Text(release.notes).font(.callout).foregroundStyle(Color.ink2).textSelection(.enabled)
                         }
                         .paperRow()
@@ -325,7 +325,7 @@ struct GitHubReleasesView: View {
                     HStack(spacing: 8) {
                         Text(release.name).font(.serif(16, relativeTo: .headline)).foregroundStyle(Color.ink).textCase(nil)
                         if release.isPrerelease {
-                            Text("预发布").font(.caption2.weight(.medium)).foregroundStyle(Color.clayInk)
+                            Text(l10n("预发布")).font(.caption2.weight(.medium)).foregroundStyle(Color.clayInk)
                                 .padding(.horizontal, 6).padding(.vertical, 2)
                                 .background(Color.claySoft, in: Capsule())
                         }
@@ -377,40 +377,40 @@ struct GitHubSettingsView: View {
                     SecureField("ghp_… / github_pat_…", text: $token)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    Button(checking ? "正在校验…" : "保存并校验") { save() }
+                    Button(checking ? l10n("正在校验…") : l10n("保存并校验")) { save() }
                         .disabled(checking || token == app.settings.githubToken)
                     if !app.settings.githubToken.isEmpty {
-                        Button("清除 Token") {
+                        Button(l10n("清除 Token")) {
                             app.settings.githubToken = ""
                             token = ""
-                            app.show("已清除 Token")
+                            app.show(l10n("已清除 Token"))
                         }
                         .foregroundStyle(Color.clayInk)
                     }
                 } header: {
-                    Text("GitHub Token（可选）")
+                    Text(l10n("GitHub Token（可选）"))
                 } footer: {
-                    Text("不填每小时只能调用 60 次接口，填写后为 5000 次，并可浏览私有仓库。Token 只存在本机钥匙串，建议只给只读权限。")
+                    Text(l10n("不填每小时只能调用 60 次接口，填写后为 5000 次，并可浏览私有仓库。Token 只存在本机钥匙串，建议只给只读权限。"))
                 }
                 Section {
-                    mirrorRow(name: "直连 GitHub", prefix: "")
+                    mirrorRow(name: l10n("直连 GitHub"), prefix: "")
                     ForEach(GitHubMirrorPresets.all, id: \.prefix) { mirrorRow(name: $0.name, prefix: $0.prefix) }
-                    TextField("自定义前缀，如 https://example.com/", text: $settings.githubMirror)
+                    TextField(l10n("自定义前缀，如 https://example.com/"), text: $settings.githubMirror)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
                         .font(.mono)
                 } header: {
                     HStack {
-                        Text("下载镜像")
+                        Text(l10n("下载镜像"))
                         Spacer()
-                        Button(probing ? "测速中…" : "测速") { Task { await probe() } }
+                        Button(probing ? l10n("测速中…") : l10n("测速")) { Task { await probe() } }
                             .font(.footnote)
                             .disabled(probing)
                             .textCase(nil)
                     }
                 } footer: {
-                    Text("选中后，GitHub 文件与 Release 附件经「前缀 + 原始地址」下载。镜像由第三方运营，可能失效或限速；私有仓库不要用镜像。")
+                    Text(l10n("选中后，GitHub 文件与 Release 附件经「前缀 + 原始地址」下载。镜像由第三方运营，可能失效或限速；私有仓库不要用镜像。"))
                 }
             }
             .listRowBackground(Color.surface)
@@ -439,7 +439,7 @@ struct GitHubSettingsView: View {
                 }
                 Spacer()
                 if let result = latency[prefix] {
-                    Text(result.map { "\($0) ms" } ?? "不可用")
+                    Text(result.map { "\($0) ms" } ?? l10n("不可用"))
                         .font(.monoSmall)
                         .foregroundStyle(result == nil ? Color.clayInk : (result! < 800 ? Color.success : Color.ink2))
                 }
@@ -484,7 +484,7 @@ struct GitHubSettingsView: View {
             do {
                 let login = try await GitHubClient(token: value).validate()
                 app.settings.githubToken = value
-                app.show("已保存，GitHub 账号：\(login)")
+                app.show(l10n("已保存，GitHub 账号：%1$@", "\(login)"))
             } catch {
                 app.show(error.localizedDescription, error: true)
             }

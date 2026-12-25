@@ -79,7 +79,7 @@ public final class OneDriveResolver: ShareResolver, @unchecked Sendable {
     public func list(_ session: ShareSession, dirId: String) async throws -> [ShareFile] {
         let context = try await context(for: session)
         if dirId.isEmpty || session.rootId.isEmpty {
-            guard let root = context.root else { throw CloudnError("OneDrive 会话已失效，请重新解析") }
+            guard let root = context.root else { throw CloudnError(coreMessage("OneDrive 会话已失效，请重新解析")) }
             if !root.isDirectory { return [root] }
         }
         let first: String
@@ -87,7 +87,7 @@ public final class OneDriveResolver: ShareResolver, @unchecked Sendable {
             first = "\(context.api)/shares/\(Self.shareToken(session.shareId))/driveitem/children?$top=200&$select=\(context.fields)"
         } else {
             guard let drive = context.root?.token.nilIfBlank else {
-                throw CloudnError("OneDrive 会话已失效，请重新解析")
+                throw CloudnError(coreMessage("OneDrive 会话已失效，请重新解析"))
             }
             first = "\(context.api)/drives/\(drive)/items/\(dirId)/children?$top=200&$select=\(context.fields)"
         }
@@ -114,7 +114,7 @@ public final class OneDriveResolver: ShareResolver, @unchecked Sendable {
         }
         let json = try await get(url, context: context)
         let link = json.string("@content.downloadUrl", "@microsoft.graph.downloadUrl")
-        guard !link.isEmpty else { throw CloudnError("OneDrive 没有返回下载地址，分享者可能禁止了下载") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("OneDrive 没有返回下载地址，分享者可能禁止了下载")) }
         let size = json["size"].int64 > 0 ? json["size"].int64 : file.size
         return DownloadLink(fileName: file.name, url: link, size: size, headers: ["User-Agent": Self.ua])
     }
@@ -142,7 +142,7 @@ public final class OneDriveResolver: ShareResolver, @unchecked Sendable {
     private func personalContext() async throws -> Context {
         let r = try await client.send(.postJSON(Self.badgerURL, ["appId": Self.badgerAppId], headers: [("User-Agent", Self.ua)]))
         guard let json = r.json, !json["token"].string.isEmpty else {
-            throw CloudnError("OneDrive 匿名访问令牌获取失败（HTTP \(r.status)）")
+            throw CloudnError(coreMessage("OneDrive 匿名访问令牌获取失败（HTTP %1$@）", "\(r.status)"))
         }
         let scheme = json["authScheme"].string.nilIfBlank ?? "Badger"
         return Context(api: Self.personalAPI, auth: [("Authorization", "\(scheme) \(json["token"].string)"), ("Prefer", "autoredeem")],
@@ -151,20 +151,20 @@ public final class OneDriveResolver: ShareResolver, @unchecked Sendable {
 
     /// 工作或学校版：打开分享链接，服务端在 302 里种下访客 FedAuth
     private func sharePointContext(_ link: String, password: String?) async throws -> Context {
-        guard let host = URL(string: link)?.host else { throw CloudnError("OneDrive 分享链接无效") }
+        guard let host = URL(string: link)?.host else { throw CloudnError(coreMessage("OneDrive 分享链接无效")) }
         let api = "https://\(host)/_api/v2.0"
         let r = try await client.send(HTTPRequest(url: link, headers: [("User-Agent", Self.ua)], followRedirects: false))
         if let fed = r.cookie("FedAuth") {
             return Context(api: api, auth: [("Cookie", "FedAuth=\(fed)")], expiresAt: Date().addingTimeInterval(45 * 60), root: nil)
         }
-        if r.status == 404 { throw CloudnError("OneDrive 分享链接不存在或已失效") }
+        if r.status == 404 { throw CloudnError(coreMessage("OneDrive 分享链接不存在或已失效")) }
         // 没有 302：多半是密码页
         if r.text.contains("txtPassword") || r.text.contains("inputForm") {
-            guard let password else { throw CloudnError("此 OneDrive 分享设置了密码，请填写密码后重新解析") }
+            guard let password else { throw CloudnError(coreMessage("此 OneDrive 分享设置了密码，请填写密码后重新解析")) }
             let fed = try await submitPassword(page: r, url: link, password: password)
             return Context(api: api, auth: [("Cookie", "FedAuth=\(fed)")], expiresAt: Date().addingTimeInterval(45 * 60), root: nil)
         }
-        throw CloudnError("OneDrive 分享无法访问（HTTP \(r.status)），可能需要登录组织账号")
+        throw CloudnError(coreMessage("OneDrive 分享无法访问（HTTP %1$@），可能需要登录组织账号", "\(r.status)"))
     }
 
     /// 分享根条目；个人版遇到密码时改用访客页表单换 FedAuth 再访问
@@ -173,9 +173,9 @@ public final class OneDriveResolver: ShareResolver, @unchecked Sendable {
         do {
             return Self.parseItem(try await get(url, context: context), parent: "")
         } catch let e as PasswordRequired {
-            guard let password else { throw CloudnError("此 OneDrive 分享设置了密码，请填写密码后重新解析") }
+            guard let password else { throw CloudnError(coreMessage("此 OneDrive 分享设置了密码，请填写密码后重新解析")) }
             guard let fixURL = e.fixItURL.nilIfBlank, let host = URL(string: fixURL)?.host else {
-                throw CloudnError("OneDrive 密码分享暂不支持，请在浏览器中打开")
+                throw CloudnError(coreMessage("OneDrive 密码分享暂不支持，请在浏览器中打开"))
             }
             let page = try await client.send(HTTPRequest(url: fixURL, headers: [("User-Agent", Self.ua)]))
             let fed = try await submitPassword(page: page, url: page.url, password: password)
@@ -195,12 +195,12 @@ public final class OneDriveResolver: ShareResolver, @unchecked Sendable {
         guard let action = Rx(#"<form[^>]*id="inputForm"[^>]*action="([^"]*)""#).first(in: html)
                 ?? Rx(#"<form[^>]*action="([^"]*)"[^>]*id="inputForm""#).first(in: html),
               let base = URL(string: url), let target = URL(string: GoogleDriveResolver.decodeEntities(action), relativeTo: base)?.absoluteString else {
-            throw CloudnError("OneDrive 密码页解析失败，请在浏览器中打开")
+            throw CloudnError(coreMessage("OneDrive 密码页解析失败，请在浏览器中打开"))
         }
         let fields = [("txtPassword", password), ("__EVENTVALIDATION", GoogleDriveResolver.decodeEntities(input("__EVENTVALIDATION"))),
                       ("__VIEWSTATE", GoogleDriveResolver.decodeEntities(input("__VIEWSTATE"))), ("__VIEWSTATEENCRYPTED", "")]
         let r = try await client.send(.postForm(target, fields, headers: [("User-Agent", Self.ua)], followRedirects: false))
-        guard let fed = r.cookie("FedAuth") else { throw CloudnError("OneDrive 分享密码不正确") }
+        guard let fed = r.cookie("FedAuth") else { throw CloudnError(coreMessage("OneDrive 分享密码不正确")) }
         return fed
     }
 
@@ -214,16 +214,16 @@ public final class OneDriveResolver: ShareResolver, @unchecked Sendable {
         var headers: [(String, String)] = [("User-Agent", Self.ua), ("Accept", "application/json;odata.metadata=minimal")]
         headers += context.auth
         let r = try await client.send(HTTPRequest(url: url, headers: headers))
-        guard let json = r.json else { throw CloudnError("OneDrive 响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json else { throw CloudnError(coreMessage("OneDrive 响应解析失败（HTTP %1$@）", "\(r.status)")) }
         if r.isSuccess { return json }
         let error = json["error"]
         let inner = error["innerError"]["code"].string.nilIfBlank ?? error["innererror"]["code"].string
         if inner == "sharingPasswordRequired" { throw PasswordRequired(fixItURL: error["@error.fixItUrl"].string) }
-        if inner == "sharingPasswordIncorrect" { throw CloudnError("OneDrive 分享密码不正确") }
+        if inner == "sharingPasswordIncorrect" { throw CloudnError(coreMessage("OneDrive 分享密码不正确")) }
         switch r.status {
-        case 401, 403: throw CloudnError("OneDrive 分享已失效或只允许指定的人访问")
-        case 404: throw CloudnError("OneDrive 分享里的文件不存在或已被删除")
-        default: throw CloudnError("OneDrive：\(error["message"].string.nilIfBlank ?? "请求失败（HTTP \(r.status)）")")
+        case 401, 403: throw CloudnError(coreMessage("OneDrive 分享已失效或只允许指定的人访问"))
+        case 404: throw CloudnError(coreMessage("OneDrive 分享里的文件不存在或已被删除"))
+        default: throw CloudnError(coreMessage("OneDrive：%1$@", "\(error["message"].string.nilIfBlank ?? coreText("请求失败（HTTP %1$@）", "\(r.status)"))"))
         }
     }
 

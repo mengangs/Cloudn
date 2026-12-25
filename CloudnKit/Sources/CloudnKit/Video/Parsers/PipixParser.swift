@@ -13,9 +13,9 @@ struct PipixParser: VideoParser {
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let url = link.kind == "share" ? "https://h5.pipix.com/s/\(link.id)/" : link.url
         let r = try await VideoHTTP.send(.get(url, headers: headers.sortedPairs))
-        try VideoHTTP.requireSuccess(r, "皮皮虾作品页")
+        try VideoHTTP.requireSuccess(r, coreText("皮皮虾作品页"))
         guard let item = Self.item(fromHTML: r.text) else {
-            throw VideoParseError(.notFound, "皮皮虾页面里没有作品数据（作品可能已删除）")
+            throw VideoParseError(.notFound, coreMessage("皮皮虾页面里没有作品数据（作品可能已删除）"))
         }
         let content = item["content"].string
         let itemID = item["item_id_str"].string.nilIfBlank ?? item["item_id"].string.nilIfBlank ?? link.id
@@ -33,7 +33,7 @@ struct PipixParser: VideoParser {
             }
             cover = images.first ?? ""
         }
-        guard !medias.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        guard !medias.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         let author = item["author"]
         return VideoParseResult(platform: platform, title: content, author: author["name"].string,
                                 avatar: author["avatar"]["download_list"][0]["url"].string, cover: cover, text: content,

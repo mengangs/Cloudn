@@ -63,10 +63,10 @@ public final class ILanzouResolver: ShareResolver, @unchecked Sendable {
             params += [("offset", String(page)), ("limit", String(Self.pageSize))]
             let url = shareBase + "/unproved/share/list?" + Self.query(Self.commonParams(uuid: uuid, devModel: "Chrome") + [("extra", "2"), ("shareId", session.shareId)] + params)
             let r = try await client.send(.get(url, headers: Self.headers))
-            guard let json = r.json, json.isObject else { throw CloudnError("蓝奏优享分享请求失败（HTTP \(r.status)）") }
+            guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("蓝奏优享分享请求失败（HTTP %1$@）", "\(r.status)")) }
             guard json["code"].int == 200 else {
                 let msg = json["msg"].string
-                throw CloudnError(msg.isEmpty ? "蓝奏优享分享请求失败（\(json["code"].int)）" : msg, code: json["code"].int)
+                throw CloudnError(msg.isEmpty ? coreText("蓝奏优享分享请求失败（%1$@）", "\(json["code"].int)") : msg, code: json["code"].int)
             }
             let items = json["list"].array
             if items.isEmpty { break }
@@ -86,7 +86,7 @@ public final class ILanzouResolver: ShareResolver, @unchecked Sendable {
     }
 
     public func downloadLink(_ session: ShareSession, file: ShareFile) async throws -> DownloadLink {
-        guard !file.isDirectory else { throw CloudnError("文件夹无法直接下载") }
+        guard !file.isDirectory else { throw CloudnError(coreMessage("文件夹无法直接下载")) }
         let uuid = try await deviceId()
         let fileId = file.fid.hasPrefix(Self.filePrefix) ? String(file.fid.dropFirst(Self.filePrefix.count)) : file.fid
         let ts = String(Int64(Date().timeIntervalSince1970 * 1000))
@@ -103,10 +103,10 @@ public final class ILanzouResolver: ShareResolver, @unchecked Sendable {
             let resolved = URL(string: location, relativeTo: URL(string: shareBase))?.absoluteString ?? location
             return DownloadLink(fileName: file.name, url: resolved, size: -1, headers: dlHeaders)
         }
-        guard let json = r.json, json.isObject else { throw CloudnError("蓝奏优享未返回下载地址") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("蓝奏优享未返回下载地址")) }
         let link = json["url"].string.nilIfBlank ?? json["data"]["url"].string
         guard !link.isEmpty else {
-            throw CloudnError(json["msg"].string.nilIfBlank ?? "蓝奏优享未返回下载地址，请检查文件权限")
+            throw CloudnError(json["msg"].string.nilIfBlank ?? coreText("蓝奏优享未返回下载地址，请检查文件权限"))
         }
         return DownloadLink(fileName: file.name, url: link, size: -1, headers: dlHeaders)
     }
@@ -134,13 +134,13 @@ public final class ILanzouResolver: ShareResolver, @unchecked Sendable {
             request = .get(url, headers: Self.headers)
         }
         let r = try await client.send(request)
-        if r.status == 401 || r.status == 403 { throw CloudnError("蓝奏优享登录已过期，请到「我的」页重新登录") }
+        if r.status == 401 || r.status == 403 { throw CloudnError(coreMessage("蓝奏优享登录已过期，请到「我的」页重新登录")) }
         guard let json = r.json, json.isObject else {
-            throw CloudnError(r.status == 409 ? "蓝奏优享触发了访问验证，请稍后重试" : "蓝奏优享请求失败（HTTP \(r.status)）")
+            throw CloudnError(r.status == 409 ? coreText("蓝奏优享触发了访问验证，请稍后重试") : coreText("蓝奏优享请求失败（HTTP %1$@）", "\(r.status)"))
         }
         let code = json["code"].int
-        if code == -1 || code == -2 { throw CloudnError("蓝奏优享登录已过期，请到「我的」页重新登录") }
-        guard code == 200 else { throw CloudnError(json["msg"].string.nilIfBlank ?? "蓝奏优享请求失败（\(code)）") }
+        if code == -1 || code == -2 { throw CloudnError(coreMessage("蓝奏优享登录已过期，请到「我的」页重新登录")) }
+        guard code == 200 else { throw CloudnError(json["msg"].string.nilIfBlank ?? coreText("蓝奏优享请求失败（%1$@）", "\(code)")) }
         return json
     }
 
@@ -192,8 +192,8 @@ public final class ILanzouResolver: ShareResolver, @unchecked Sendable {
         let r = try await client.send(.get(url, headers: Self.headers))
         let uuid = r.json?["uuid"].string ?? ""
         guard Self.uuidRx.matches(uuid) else {
-            if r.status == 409 { throw CloudnError("蓝奏优享触发了访问验证，请稍后重试") }
-            throw CloudnError("蓝奏优享未返回有效设备标识")
+            if r.status == 409 { throw CloudnError(coreMessage("蓝奏优享触发了访问验证，请稍后重试")) }
+            throw CloudnError(coreMessage("蓝奏优享未返回有效设备标识"))
         }
         await state.set(uuid)
         return uuid
@@ -259,7 +259,7 @@ extension ILanzouResolver: ShareSaver {
             try await Task.sleep(nanoseconds: 500_000_000)
             if let r = try? await proved("/proved/file/transfer/num", cred, params: [("transferKey", key)]), r["map"]["num"].int == 1 { return }
         }
-        throw CloudnError("蓝奏优享仍在处理转存，请稍后在网盘里查看")
+        throw CloudnError(coreMessage("蓝奏优享仍在处理转存，请稍后在网盘里查看"))
     }
 }
 
@@ -275,7 +275,7 @@ extension ILanzouResolver: DriveManager {
 
     /// 个人盘取链：apis 主机的 /unproved/file/redirect，带 appToken、不带 extra，timestamp 与 auth 共用同一毫秒时间戳
     public func driveDownloadLink(_ file: ShareFile) async throws -> DownloadLink {
-        guard !file.isDirectory else { throw CloudnError("文件夹无法直接下载") }
+        guard !file.isDirectory else { throw CloudnError(coreMessage("文件夹无法直接下载")) }
         let cred = try await requireAccount()
         let ts = String(Int64(Date().timeIntervalSince1970 * 1000))
         let params = Self.personalRedirectParams(fileId: Self.rawId(file.fid), userId: cred.userId, uuid: cred.uuid, appToken: cred.appToken, ts: ts)
@@ -285,13 +285,13 @@ extension ILanzouResolver: DriveManager {
             let resolved = URL(string: location, relativeTo: URL(string: base))?.absoluteString ?? location
             return DownloadLink(fileName: file.name, url: resolved, size: file.size > 0 ? file.size : -1, headers: dlHeaders)
         }
-        if r.status == 401 || r.status == 403 { throw CloudnError("蓝奏优享登录已过期，请到「我的」页重新登录") }
-        guard let json = r.json, json.isObject else { throw CloudnError("蓝奏优享未返回下载地址") }
+        if r.status == 401 || r.status == 403 { throw CloudnError(coreMessage("蓝奏优享登录已过期，请到「我的」页重新登录")) }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("蓝奏优享未返回下载地址")) }
         let code = json["code"].int
-        if code == -1 || code == -2 { throw CloudnError("蓝奏优享登录已过期，请到「我的」页重新登录") }
+        if code == -1 || code == -2 { throw CloudnError(coreMessage("蓝奏优享登录已过期，请到「我的」页重新登录")) }
         let link = json["url"].string.nilIfBlank ?? json["data"]["url"].string
         guard !link.isEmpty else {
-            throw CloudnError(json["msg"].string.nilIfBlank ?? "蓝奏优享未返回下载地址，请检查文件权限")
+            throw CloudnError(json["msg"].string.nilIfBlank ?? coreText("蓝奏优享未返回下载地址，请检查文件权限"))
         }
         return DownloadLink(fileName: file.name, url: link, size: file.size > 0 ? file.size : -1, headers: dlHeaders)
     }
@@ -390,7 +390,7 @@ extension ILanzouResolver: DriveUploader {
         ]))
         let upToken = tokenJSON["upToken"].string
         if upToken == "-1" { progress(.finishing, 1); return }
-        guard !upToken.isEmpty else { throw CloudnError("蓝奏优享未返回上传凭证") }
+        guard !upToken.isEmpty else { throw CloudnError(coreMessage("蓝奏优享未返回上传凭证")) }
         let key = Self.objectKey(account: account, date: Date())
 
         let token: String
@@ -404,7 +404,7 @@ extension ILanzouResolver: DriveUploader {
             let qiniu = "\(Self.qiniuHost)/buckets/\(Self.qiniuBucket)/objects/\(Self.base64URL(key))/uploads"
             let auth = [("Authorization", "UpToken \(upToken)")]
             let start = try await client.send(HTTPRequest(url: qiniu, method: "POST", headers: auth))
-            guard let uploadId = start.json?["uploadId"].string.nilIfBlank else { throw CloudnError("七牛分片上传初始化失败（HTTP \(start.status)）") }
+            guard let uploadId = start.json?["uploadId"].string.nilIfBlank else { throw CloudnError(coreMessage("七牛分片上传初始化失败（HTTP %1$@）", "\(start.status)")) }
             var etags: [OrderedJSON] = []
             var sent: Int64 = 0
             for (i, part) in UploadUtil.parts(size: size, partSize: Self.qiniuPartSize).enumerated() {
@@ -414,7 +414,7 @@ extension ILanzouResolver: DriveUploader {
                                                 body: .file(file, offset: part.offset, length: part.length)) { done in
                     progress(.uploading, Double(b + done) / Double(size))
                 }
-                guard r.isSuccess, let etag = r.json?["etag"].string.nilIfBlank else { throw CloudnError("七牛分片上传失败（HTTP \(r.status)）") }
+                guard r.isSuccess, let etag = r.json?["etag"].string.nilIfBlank else { throw CloudnError(coreMessage("七牛分片上传失败（HTTP %1$@）", "\(r.status)")) }
                 etags.append(.object([("partNumber", .int(Int64(i + 1))), ("etag", .string(etag))]))
                 sent += part.length
             }
@@ -435,7 +435,7 @@ extension ILanzouResolver: DriveUploader {
             }
             try await Task.sleep(nanoseconds: 1_000_000_000)
         }
-        throw CloudnError("文件已传到七牛，但蓝奏优享还没确认，请稍后刷新查看")
+        throw CloudnError(coreMessage("文件已传到七牛，但蓝奏优享还没确认，请稍后刷新查看"))
     }
 
     /// disk/年/月/日/账号/毫秒.rar（网页端就是这样生成的，与真实类型无关）
@@ -451,7 +451,7 @@ extension ILanzouResolver: DriveUploader {
 
     static func qiniuToken(_ r: HTTPResponse) throws -> String {
         guard r.isSuccess, let token = r.json?["token"].string.nilIfBlank else {
-            throw CloudnError(r.json?["error"].string.nilIfBlank.map { "七牛上传失败：\($0)" } ?? "七牛上传失败（HTTP \(r.status)）")
+            throw CloudnError(r.json?["error"].string.nilIfBlank.map { "七牛上传失败：\($0)" } ?? coreText("七牛上传失败（HTTP %1$@）", "\(r.status)"))
         }
         return token
     }

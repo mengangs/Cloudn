@@ -14,7 +14,7 @@ struct BangumiParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let id = link.id
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "不支持的 Bangumi 链接") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("不支持的 Bangumi 链接")) }
 
         var title = ""
         var author = ""
@@ -51,10 +51,10 @@ struct BangumiParser: VideoParser {
             images = Self.bbcodeImages(content)
             pageURL = "https://bgm.tv/\(link.kind)/topic/\(id)"
         default:
-            throw VideoParseError(.unsupported, "暂不支持该类型的 Bangumi 链接（支持条目讨论、小组话题、日志）")
+            throw VideoParseError(.unsupported, coreMessage("暂不支持该类型的 Bangumi 链接（支持条目讨论、小组话题、日志）"))
         }
 
-        guard !images.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        guard !images.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         let base = FileNames.base(title, fallback: "bangumi_\(id)")
         let mediaHeaders = ["User-Agent": VideoHTTP.uaChrome, "Referer": "https://bgm.tv/"]
         var medias: [VideoMedia] = []
@@ -73,16 +73,16 @@ struct BangumiParser: VideoParser {
         if !r.isSuccess {
             let message = json["message"].string
             switch r.status {
-            case 404: throw VideoParseError(.notFound, "Bangumi 内容不存在或已删除")
+            case 404: throw VideoParseError(.notFound, coreMessage("Bangumi 内容不存在或已删除"))
             case 401, 403:
                 let reason = message.isEmpty ? "HTTP \(r.status)" : message
-                throw VideoParseError(.unknown, "该 Bangumi 内容需要登录才能查看（\(reason)），暂不支持")
+                throw VideoParseError(.unknown, coreMessage("该 Bangumi 内容需要登录才能查看（%1$@），暂不支持", "\(reason)"))
             default:
                 let reason = message.isEmpty ? "HTTP \(r.status)" : message
-                throw VideoParseError(.unknown, "Bangumi 解析失败：\(reason)")
+                throw VideoParseError(.unknown, coreMessage("Bangumi 解析失败：%1$@", "\(reason)"))
             }
         }
-        guard json.isObject else { throw VideoParseError(.unknown, "Bangumi 接口返回的不是合法 JSON") }
+        guard json.isObject else { throw VideoParseError(.unknown, coreMessage("Bangumi 接口返回的不是合法 JSON")) }
         return json
     }
 

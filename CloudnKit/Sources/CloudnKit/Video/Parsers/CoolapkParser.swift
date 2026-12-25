@@ -15,10 +15,10 @@ struct CoolapkParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let pageURL = Self.pageURL(link)
-        let html = try await VideoHTTP.getText(pageURL, headers: ["User-Agent": VideoHTTP.uaChrome], what: "酷安动态")
+        let html = try await VideoHTTP.getText(pageURL, headers: ["User-Agent": VideoHTTP.uaChrome], what: coreText("酷安动态"))
         guard let page = Self.extract(html) else {
             let hasKey = Self.keptQuery(link.url) != nil
-            throw VideoParseError(.unsupported, hasKey ? "获取酷安内容失败（动态可能已删除或仅登录可见）" : "获取酷安内容失败，分享时请保留 shareKey 或 s 参数")
+            throw VideoParseError(.unsupported, hasKey ? coreText("获取酷安内容失败（动态可能已删除或仅登录可见）") : coreText("获取酷安内容失败，分享时请保留 shareKey 或 s 参数"))
         }
         let titleSeed = page.title.isEmpty ? String(page.text.prefix(40)) : page.title
         let base = FileNames.base(titleSeed, fallback: "coolapk_\(link.id)")
@@ -27,7 +27,7 @@ struct CoolapkParser: VideoParser {
             medias.append(VideoMedia(url: url, kind: .image, fileName: "\(base)_\(i + 1).\(DomesticHTML.imageExtension(url))",
                                      headers: mediaHeaders, quality: "原图"))
         }
-        guard !medias.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        guard !medias.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         return VideoParseResult(platform: platform, title: titleSeed, cover: page.images.first ?? "", text: page.text,
                                 url: pageURL, medias: medias)
     }

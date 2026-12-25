@@ -35,7 +35,7 @@ final class DownloadActivity {
         }
     }
 
-    func update(with items: [DownloadItem]) {
+    func update(with items: [DownloadItem], force: Bool = false) {
         guard enabled, ActivityAuthorizationInfo().areActivitiesEnabled else {
             end(final: nil)
             return
@@ -60,7 +60,7 @@ final class DownloadActivity {
         let finished = finishedCount(items)
         // 实时活动更新有频率预算：先做廉价的节流判断，跳过多余的汇总和颜色解析
         let countsChanged = active.count != lastState?.active || finished != lastState?.finished
-        guard countsChanged || Date().timeIntervalSince(lastUpdate) >= 5 else { return }
+        guard force || countsChanged || Date().timeIntervalSince(lastUpdate) >= 5 else { return }
         let next = state(items, active: active, finished: finished)
         guard next != lastState else { return }
         lastUpdate = Date()
@@ -87,15 +87,15 @@ final class DownloadActivity {
         var note = ""
         var failedCount: Int? = nil
         if let main, case .torrent = main.request.kind, main.totalBytes <= 0 {
-            note = "正在获取种子信息"
+            note = l10n("正在获取种子信息")
         } else if active.isEmpty {
             // 没有进行中的任务时分清：真的全部完成，还是被暂停 / 失败
             let paused = items.filter { $0.status == .paused }.count
             let failed = items.filter { $0.status == .failed }.count
             if paused > 0 {
-                note = "\(paused) 个已暂停，回到应用继续"
+                note = l10n("%1$@ 个已暂停，回到应用继续", "\(paused)")
             } else if failed > 0 {
-                note = "\(failed) 个下载失败"
+                note = l10n("%1$@ 个下载失败", "\(failed)")
                 failedCount = failed
             }
         }
@@ -104,7 +104,7 @@ final class DownloadActivity {
                      speed: Int64(saturating: active.reduce(0.0) { $0 + max(0, $1.speed) }), title: main?.displayName ?? "", note: note,
                      failed: failedCount,
                      remaining: unknown || total <= 0 ? nil : Int64(saturating: max(0, total - received)),
-                     accent: accentPair())
+                     accent: accentPair(), language: LanguageManager.shared.language.rawValue)
     }
 
     private func accentPair() -> String? {
@@ -136,7 +136,7 @@ final class DownloadActivity {
         guard !active.isEmpty else { return }
         var next = state(items, active: active)
         let foregroundOnly = active.contains { !$0.backgrounded && !($0.request.kind == .file) }
-        next.note = foregroundOnly ? "部分任务回到应用后继续" : "后台下载中，打开应用查看进度"
+        next.note = foregroundOnly ? l10n("部分任务回到应用后继续") : l10n("后台下载中，打开应用查看进度")
         next.speed = 0
         lastState = next
         lastUpdate = Date()

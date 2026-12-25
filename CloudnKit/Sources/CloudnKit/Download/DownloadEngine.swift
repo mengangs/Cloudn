@@ -492,14 +492,14 @@ public actor DownloadEngine {
                                         connections: connections, retryCount: config.retryCount, streamer: streamer).run()
                 await advancePhase(item.id, to: 2, box: box)
             }
-            guard let merger = await currentMerger() else { throw TransferError("当前平台不支持音视频合并") }
+            guard let merger = await currentMerger() else { throw TransferError(coreText("当前平台不支持音视频合并")) }
             // 每一轮用自己的输出文件（暂停后旧一轮的合并可能还没停下）
             let output = dir.appendingPathComponent("merged-\(run.uuidString.prefix(8)).mp4")
             try await merger(video, audio, output)
             try Task.checkCancellation()
             return output
         case .torrent(let files):
-            guard let magnet = MagnetLink.parse(request.url) else { throw TransferError("磁力链接无效") }
+            guard let magnet = MagnetLink.parse(request.url) else { throw TransferError(coreText("磁力链接无效")) }
             return try await TorrentTransfer(magnet: magnet, selection: files, workDir: dir, cacheDir: torrentCacheDirectory, progress: box,
                                              network: torrentNetwork, client: client, limiter: limiter,
                                              extraTrackers: config.useExtraTrackers ? TorrentDefaults.publicTrackers : []).run()
@@ -986,7 +986,7 @@ public actor DownloadEngine {
         var remaining = length
         while remaining > 0 {
             guard let data = try input.read(upToCount: Int(min(remaining, 1 << 20))), !data.isEmpty else {
-                throw TransferError("后台分片数据不完整")
+                throw TransferError(coreText("后台分片数据不完整"))
             }
             try output.write(contentsOf: data)
             remaining -= Int64(data.count)
@@ -1092,7 +1092,7 @@ extension DownloadEngine {
     /// 实际大小远小于分享列表里的大小（不到一半）时的错误说明；大小未知或很小的文件不检查
     static func sizeMismatch(expected: Int64, actual: Int64) -> String? {
         guard expected > 64 * 1024, actual < expected / 2 else { return nil }
-        return "下载不完整：只收到 \(ByteFormat.string(actual))，应为 \(ByteFormat.string(expected))，请重试"
+        return coreText("下载不完整：只收到 %1$@，应为 %2$@，请重试", "\(ByteFormat.string(actual))", "\(ByteFormat.string(expected))")
     }
 
     /// 把应用里已经生成好的本地文件（如网页嗅探录制的视频流）登记为一条已完成的下载：
@@ -1105,9 +1105,9 @@ extension DownloadEngine {
         item.status = .merging
         items.insert(item, at: 0)
         await finish(item.id, output: file)
-        guard let i = index(item.id) else { throw CloudnError("保存失败") }
+        guard let i = index(item.id) else { throw CloudnError(coreMessage("保存失败")) }
         if items[i].status == .completed { return items[i] }
-        let message = items[i].errorMessage ?? "保存失败"
+        let message = items[i].errorMessage ?? coreText("保存失败")
         items.remove(at: i)
         changed(force: true)
         throw CloudnError(message)

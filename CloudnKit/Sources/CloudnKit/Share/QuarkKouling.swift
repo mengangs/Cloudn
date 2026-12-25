@@ -80,30 +80,30 @@ public enum QuarkKouling {
             throw CloudnError(failureMessage(status: status, server: json["msg"].string))
         }
         let data = json["data"]
-        guard data.isObject else { throw CloudnError("口令解析失败：响应缺少 data") }
+        guard data.isObject else { throw CloudnError(coreMessage("口令解析失败：响应缺少 data")) }
         let pwdId = data["pwdId"].string.trimmed
-        guard !pwdId.isEmpty else { throw CloudnError("口令解析失败：未取到分享 ID") }
-        guard pwdIdRx.first(in: pwdId, group: 0) != nil else { throw CloudnError("口令解析失败：分享 ID 格式异常") }
+        guard !pwdId.isEmpty else { throw CloudnError(coreMessage("口令解析失败：未取到分享 ID")) }
+        guard pwdIdRx.first(in: pwdId, group: 0) != nil else { throw CloudnError(coreMessage("口令解析失败：分享 ID 格式异常")) }
         return shareURL(platform: data["platform"].string, pwdId: pwdId)
     }
 
     static func failureMessage(status: Int, server: String) -> String {
         if !server.trimmed.isEmpty { return server.trimmed }
         switch status {
-        case 400: return "口令为空或格式不对"
-        case 401, 403: return "口令解析服务鉴权失败，请更新应用"
-        case 404: return "口令解析服务暂不可用"
-        case 413: return "口令过长"
-        case 429: return "口令解析服务繁忙，请稍后再试"
-        case 200..<300: return "无法识别该口令"
-        default: return "口令解析失败（HTTP \(status)）"
+        case 400: return coreText("口令为空或格式不对")
+        case 401, 403: return coreText("口令解析服务鉴权失败，请更新应用")
+        case 404: return coreText("口令解析服务暂不可用")
+        case 413: return coreText("口令过长")
+        case 429: return coreText("口令解析服务繁忙，请稍后再试")
+        case 200..<300: return coreText("无法识别该口令")
+        default: return coreText("口令解析失败（HTTP %1$@）", "\(status)")
         }
     }
 
     /// 口令 → 分享链接（夸克 `pan.quark.cn` / UC `drive.uc.cn`，不含提取码，提取码仍走分享页输入）。
     /// 失败时抛 `CloudnError`，信息可直接展示。**会把口令原文发给第三方，调用前先征得用户同意。**
     public static func resolve(_ kouling: String, client: HTTPClient = .shared) async throws -> String {
-        guard let text = extract(kouling) else { throw CloudnError("不像夸克 / UC 口令") }
+        guard let text = extract(kouling) else { throw CloudnError(coreMessage("不像夸克 / UC 口令")) }
         let r = try await client.send(request(for: text))
         return try shareURL(status: r.status, body: r.body)
     }

@@ -18,14 +18,14 @@ struct WeixinParser: VideoParser {
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         // /s/<token> 形态用 token 重建地址；/s?__biz=... 形态（kind = "params"）原样请求
         let pageURL = link.kind == "article" && !link.id.isEmpty ? "https://mp.weixin.qq.com/s/\(link.id)" : link.url
-        let html = try await VideoHTTP.getText(pageURL, headers: ["User-Agent": VideoHTTP.uaChrome], what: "公众号文章")
+        let html = try await VideoHTTP.getText(pageURL, headers: ["User-Agent": VideoHTTP.uaChrome], what: coreText("公众号文章"))
         let data = Self.payload(html)
         if data == nil {
             if Self.goneMarkers.contains(where: { html.contains($0) }) {
-                throw VideoParseError(.notFound, "公众号文章已删除或无法查看")
+                throw VideoParseError(.notFound, coreMessage("公众号文章已删除或无法查看"))
             }
             if Self.blockMarkers.contains(where: { html.contains($0) }) {
-                throw VideoParseError(.blocked, "微信要求环境验证，请稍后重试")
+                throw VideoParseError(.blocked, coreMessage("微信要求环境验证，请稍后重试"))
             }
         }
         let json = data ?? JSON(nil)
@@ -62,7 +62,7 @@ struct WeixinParser: VideoParser {
             medias.append(VideoMedia(url: url, kind: .image, fileName: "\(base)_\(i + 1).\(Self.imageExtension(url))",
                                      headers: mediaHeaders, quality: "原图"))
         }
-        guard !medias.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        guard !medias.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         let timestamp = json["ori_create_time"].int64 > 0 ? json["ori_create_time"].int64 : json["create_time"].int64
         return VideoParseResult(platform: platform, title: title, author: json.string("nick_name", "author"),
                                 avatar: json.string("round_head_img", "hd_head_img"),

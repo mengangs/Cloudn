@@ -35,7 +35,7 @@ public struct ShareExpiry: Hashable, Sendable, Identifiable {
 
     public var id: Int { days }
     public var isForever: Bool { days == 0 }
-    public var label: String { isForever ? "永久有效" : "\(days) 天" }
+    public var label: String { isForever ? coreText("永久有效") : coreText("%1$@ 天", "\(days)") }
 
     public static let forever = ShareExpiry(days: 0)
     /// 夸克 / UC / 百度 / 迅雷 / 123 / 139 / 光鸭
@@ -45,7 +45,7 @@ public struct ShareExpiry: Hashable, Sendable, Identifiable {
 
     /// 不在平台档位里的有效期直接报错，不悄悄换成别的档位
     func require(in options: [ShareExpiry]) throws {
-        guard options.contains(self) else { throw CloudnError("该网盘不支持「\(label)」的分享有效期") }
+        guard options.contains(self) else { throw CloudnError(coreMessage("该网盘不支持「%1$@」的分享有效期", "\(label)")) }
     }
 }
 
@@ -59,8 +59,8 @@ public enum ShareAudience: String, Sendable, CaseIterable, Identifiable {
     public var id: String { rawValue }
     public var label: String {
         switch self {
-        case .anyone: return "知道链接的任何人"
-        case .organization: return "仅组织内的人"
+        case .anyone: return coreText("知道链接的任何人")
+        case .organization: return coreText("仅组织内的人")
         }
     }
 }
@@ -70,7 +70,7 @@ public enum ShareRole: String, Sendable, CaseIterable, Identifiable {
     case view, edit
 
     public var id: String { rawValue }
-    public var label: String { self == .view ? "仅查看" : "可编辑" }
+    public var label: String { self == .view ? coreText("仅查看") : coreText("可编辑") }
 }
 
 /// 创建分享的完整选项（支持的平台在分享设置页里逐项选择）
@@ -161,12 +161,12 @@ public protocol DriveManager: Sendable {
 
 public extension DriveManager {
     var driveCapabilities: DriveCapabilities { .all }
-    func createFolder(_ name: String, in parentId: String) async throws { throw CloudnError("该网盘暂不支持新建文件夹") }
-    func rename(_ file: ShareFile, to name: String) async throws { throw CloudnError("该网盘暂不支持重命名") }
-    func move(_ files: [ShareFile], to folderId: String) async throws { throw CloudnError("该网盘暂不支持移动") }
-    func delete(_ files: [ShareFile]) async throws { throw CloudnError("该网盘暂不支持删除") }
+    func createFolder(_ name: String, in parentId: String) async throws { throw CloudnError(coreMessage("该网盘暂不支持新建文件夹")) }
+    func rename(_ file: ShareFile, to name: String) async throws { throw CloudnError(coreMessage("该网盘暂不支持重命名")) }
+    func move(_ files: [ShareFile], to folderId: String) async throws { throw CloudnError(coreMessage("该网盘暂不支持移动")) }
+    func delete(_ files: [ShareFile]) async throws { throw CloudnError(coreMessage("该网盘暂不支持删除")) }
     var shareExpiryOptions: [ShareExpiry] { ShareExpiry.standard }
-    func createShare(_ files: [ShareFile], expiry: ShareExpiry) async throws -> DriveShareLink { throw CloudnError("该网盘暂不支持创建分享") }
+    func createShare(_ files: [ShareFile], expiry: ShareExpiry) async throws -> DriveShareLink { throw CloudnError(coreMessage("该网盘暂不支持创建分享")) }
     /// 永久有效的分享
     func createShare(_ files: [ShareFile]) async throws -> DriveShareLink { try await createShare(files, expiry: .forever) }
     func quota() async -> DriveQuota? { nil }
@@ -180,7 +180,7 @@ public extension DriveManager {
     }
     var supportsShareManagement: Bool { false }
     func existingShares(_ file: ShareFile) async throws -> [DriveShareInfo] { [] }
-    func revokeShare(_ file: ShareFile, id: String) async throws { throw CloudnError("该网盘暂不支持取消分享") }
+    func revokeShare(_ file: ShareFile, id: String) async throws { throw CloudnError(coreMessage("该网盘暂不支持取消分享")) }
 }
 
 // MARK: - 离线下载（云端下载磁链 / 网址，存进自己的网盘）

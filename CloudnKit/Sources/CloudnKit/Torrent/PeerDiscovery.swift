@@ -15,10 +15,10 @@ enum TrackerClient {
     static func announce(_ tracker: String, _ a: Announce, network: TorrentNetwork, client: HTTPClient) async throws -> [PeerAddress] {
         let lower = tracker.lowercased()
         if lower.hasPrefix("udp://") {
-            guard let address = udpAddress(tracker) else { throw TransferError("tracker 地址无效") }
+            guard let address = udpAddress(tracker) else { throw TransferError(coreText("tracker 地址无效")) }
             return try await announceUDP(address, a, network: network)
         }
-        guard lower.hasPrefix("http://") || lower.hasPrefix("https://") else { throw TransferError("不支持的 tracker") }
+        guard lower.hasPrefix("http://") || lower.hasPrefix("https://") else { throw TransferError(coreText("不支持的 tracker")) }
         var request = HTTPRequest.get(httpURL(tracker, a), headers: [("User-Agent", "Cloudn/1.0")])
         request.timeout = 15
         let r = try await client.send(request)
@@ -77,7 +77,7 @@ enum TrackerClient {
     }
 
     static func parseUDPConnect(_ b: [UInt8], transaction: UInt32) throws -> UInt64 {
-        guard b.count >= 16, PeerWire.readBE32(b, 0) == 0, PeerWire.readBE32(b, 4) == transaction else { throw TransferError("UDP tracker 连接失败") }
+        guard b.count >= 16, PeerWire.readBE32(b, 0) == 0, PeerWire.readBE32(b, 4) == transaction else { throw TransferError(coreText("UDP tracker 连接失败")) }
         return PeerWire.readBE64(b, 8)
     }
 
@@ -91,10 +91,10 @@ enum TrackerClient {
     }
 
     static func parseUDPAnnounce(_ b: [UInt8], transaction: UInt32) throws -> [PeerAddress] {
-        guard b.count >= 8, PeerWire.readBE32(b, 4) == transaction else { throw TransferError("UDP tracker 响应无效") }
+        guard b.count >= 8, PeerWire.readBE32(b, 4) == transaction else { throw TransferError(coreText("UDP tracker 响应无效")) }
         let action = PeerWire.readBE32(b, 0)
         if action == 3 { throw TransferError("tracker：\(String(decoding: b[8...], as: UTF8.self))") }
-        guard action == 1, b.count >= 20 else { throw TransferError("UDP tracker 响应无效") }
+        guard action == 1, b.count >= 20 else { throw TransferError(coreText("UDP tracker 响应无效")) }
         return PeerAddress.compact(Data(b[20...]))
     }
 }
@@ -183,7 +183,7 @@ actor DHTLookup {
 
     static func parseResponse(_ data: Data) throws -> DHTResponse {
         let v = try Bencode.decode(data)
-        guard v["y"]?.string == "r", let r = v["r"] else { throw TransferError("DHT 响应无效") }
+        guard v["y"]?.string == "r", let r = v["r"] else { throw TransferError(coreText("DHT 响应无效")) }
         var out = DHTResponse()
         for value in r["values"]?.list ?? [] {
             if let d = value.data { out.peers += PeerAddress.compact(d) }

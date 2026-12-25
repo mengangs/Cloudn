@@ -48,7 +48,7 @@ struct InstagramParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let code = link.id.isEmpty ? (Self.shortcode(from: link.url) ?? "") : link.id
-        guard !code.isEmpty else { throw VideoParseError(.unsupported, "Instagram 帖子链接无效") }
+        guard !code.isEmpty else { throw VideoParseError(.unsupported, coreMessage("Instagram 帖子链接无效")) }
         let post: Post
         do {
             post = try await fetch(code, cookie: "")
@@ -57,7 +57,7 @@ struct InstagramParser: VideoParser {
             post = try await fetchLoggedIn(code, cookie: cookie)
         } catch is RateLimited {
             guard !cookie.isEmpty else {
-                throw VideoParseError(.blocked, "Instagram 游客请求过于频繁（HTTP 429），请稍后重试；到「我的」页登录 Instagram 后可避开游客限额")
+                throw VideoParseError(.blocked, coreMessage("Instagram 游客请求过于频繁（HTTP 429），请稍后重试；到「我的」页登录 Instagram 后可避开游客限额"))
             }
             post = try await fetchLoggedIn(code, cookie: cookie)
         }
@@ -69,9 +69,9 @@ struct InstagramParser: VideoParser {
         do {
             return try await fetch(code, cookie: cookie)
         } catch let again as Restricted {
-            throw VideoParseError(.unknown, "\(again.message)（登录可能已失效，请到「我的」页重新登录 Instagram）")
+            throw VideoParseError(.unknown, coreMessage("%1$@（登录可能已失效，请到「我的」页重新登录 Instagram）", "\(again.message)"))
         } catch is RateLimited {
-            throw VideoParseError(.blocked, "Instagram 请求过于频繁（HTTP 429），请稍后重试")
+            throw VideoParseError(.blocked, coreMessage("Instagram 请求过于频繁（HTTP 429），请稍后重试"))
         }
     }
 
@@ -83,23 +83,23 @@ struct InstagramParser: VideoParser {
             jar = OverseasHTTP.merge(jar, home.cookies)
             csrf = CookieUtil.value(of: "csrftoken", in: jar) ?? ""
         }
-        guard !csrf.isEmpty else { throw VideoParseError(.blocked, "无法获取 Instagram csrftoken，可能被风控拦截，请稍后重试") }
+        guard !csrf.isEmpty else { throw VideoParseError(.blocked, coreMessage("无法获取 Instagram csrftoken，可能被风控拦截，请稍后重试")) }
 
         let variables = #"{"shortcode":"\#(code)","__relay_internal__pv__PolarisAIGMMediaWebLabelEnabledrelayprovider":false}"#
         let form = [("variables", variables), ("doc_id", Self.shortcodeDocID), ("server_timestamps", "true")]
         let r = try await OverseasHTTP.send(.postForm(Self.graphqlURL, form, headers: baseHeaders(jar: jar, csrf: csrf), followRedirects: false),
                                             site: "Instagram")
         if (300..<400).contains(r.status) || r.status == 401 {
-            throw Restricted(message: "Instagram 要求登录")
+            throw Restricted(message: coreText("Instagram 要求登录"))
         }
         if r.status == 429 { throw RateLimited() }
-        guard r.status == 200 else { throw VideoParseError(.unknown, "Instagram GraphQL 请求失败（HTTP \(r.status)）") }
+        guard r.status == 200 else { throw VideoParseError(.unknown, coreMessage("Instagram GraphQL 请求失败（HTTP %1$@）", "\(r.status)")) }
         guard let payload = r.json, payload.isObject else {
-            throw Restricted(message: "Instagram 返回了非 JSON 响应（多半是登录页）")
+            throw Restricted(message: coreText("Instagram 返回了非 JSON 响应（多半是登录页）"))
         }
         let status = payload["status"].string
         if !status.isEmpty && status != "ok" {
-            throw VideoParseError(.unknown, "Instagram GraphQL 状态异常：\(payload["message"].string)")
+            throw VideoParseError(.unknown, coreMessage("Instagram GraphQL 状态异常：%1$@", "\(payload["message"].string)"))
         }
         if payload["data"].isNull && !payload["errors"].isNull {
             try await checkRuling(code, jar: jar, csrf: csrf)
@@ -115,7 +115,7 @@ struct InstagramParser: VideoParser {
         let url = Self.rulingURL + "?content_type=MEDIA&target_id=\(id)"
         guard let r = try? await HTTPClient.shared.send(.get(url, headers: headers)), let body = r.json, body.isObject else { return }
         if body["message"].string == "Media cannot be found" {
-            throw VideoParseError(.notFound, "帖子不存在或已被删除")
+            throw VideoParseError(.notFound, coreMessage("帖子不存在或已被删除"))
         }
         let title = body["title"].string
         if !title.isEmpty {
@@ -199,16 +199,16 @@ struct InstagramParser: VideoParser {
         let data = payload["data"]
         guard data.isObject else {
             let msg = payload["errors"][0]["message"].string
-            throw VideoParseError(.unknown, msg.isEmpty ? "Instagram 响应缺少 data" : "Instagram 返回错误：\(msg)")
+            throw VideoParseError(.unknown, msg.isEmpty ? coreText("Instagram 响应缺少 data") : coreText("Instagram 返回错误：%1$@", "\(msg)"))
         }
         if data["xdt_shortcode_media"].isObject { return try graphPost(data["xdt_shortcode_media"]) }
         if data.has("xdt_shortcode_media") {
-            throw Restricted(message: "受限内容无法匿名解析（可能需年满 18 周岁或帖子为私密）")
+            throw Restricted(message: coreText("受限内容无法匿名解析（可能需年满 18 周岁或帖子为私密）"))
         }
         let webInfo = data["xdt_api__v1__media__shortcode__web_info"]
-        guard webInfo.isObject else { throw VideoParseError(.unknown, "Instagram 响应缺少帖子数据（接口可能已变更）") }
+        guard webInfo.isObject else { throw VideoParseError(.unknown, coreMessage("Instagram 响应缺少帖子数据（接口可能已变更）")) }
         guard let item = webInfo["items"].array.first, item.isObject else {
-            throw Restricted(message: "受限内容无法匿名解析（可能需年满 18 周岁或帖子为私密）")
+            throw Restricted(message: coreText("受限内容无法匿名解析（可能需年满 18 周岁或帖子为私密）"))
         }
         return try v1Post(item)
     }
@@ -231,7 +231,7 @@ struct InstagramParser: VideoParser {
         } else if let m = graphMedia(node) {
             post.medias.append(m)
         }
-        if post.medias.isEmpty { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        if post.medias.isEmpty { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         return post
     }
 
@@ -260,7 +260,7 @@ struct InstagramParser: VideoParser {
         } else if let m = v1Media(item) {
             post.medias.append(m)
         }
-        if post.medias.isEmpty { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        if post.medias.isEmpty { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         return post
     }
 

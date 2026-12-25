@@ -26,14 +26,14 @@ struct TwitchParser: VideoParser {
         switch link.kind {
         case "clip": return try await parseClip(link.id)
         case "vod": return try await parseVOD(link.id)
-        default: throw VideoParseError(.unsupported, "暂不支持 Twitch 直播与频道页，请复制剪辑（clip）或回放（videos）链接")
+        default: throw VideoParseError(.unsupported, coreMessage("暂不支持 Twitch 直播与频道页，请复制剪辑（clip）或回放（videos）链接"))
         }
     }
 
     // MARK: 剪辑
 
     private func parseClip(_ slug: String) async throws -> VideoParseResult {
-        guard !slug.isEmpty else { throw VideoParseError(.unsupported, "无法从链接中识别 Twitch 剪辑") }
+        guard !slug.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法从链接中识别 Twitch 剪辑")) }
         // 先走参考实现的持久化查询；哈希失效时退回等价的明文查询
         let persistedQuery: [String: Any] = ["version": 1, "sha256Hash": Self.clipQueryHash]
         let variables: [String: Any] = ["slug": slug]
@@ -52,14 +52,14 @@ struct TwitchParser: VideoParser {
             clip = json["data"]["clip"]
             if !clip.isObject {
                 if let message = json["errors"][0]["message"].string.nilIfBlank {
-                    throw VideoParseError(.unknown, "Twitch 接口返回错误：\(message)")
+                    throw VideoParseError(.unknown, coreMessage("Twitch 接口返回错误：%1$@", "\(message)"))
                 }
-                throw VideoParseError(.notFound, "Twitch 剪辑不存在或已删除")
+                throw VideoParseError(.notFound, coreMessage("Twitch 剪辑不存在或已删除"))
             }
         }
         let streams = Self.clipStreams(clip)
         guard !streams.isEmpty else {
-            throw VideoParseError(.unsupported, "这个 Twitch 剪辑没有可下载的播放地址")
+            throw VideoParseError(.unsupported, coreMessage("这个 Twitch 剪辑没有可下载的播放地址"))
         }
 
         let title = clip["title"].string
@@ -78,18 +78,18 @@ struct TwitchParser: VideoParser {
     // MARK: 回放
 
     private func parseVOD(_ id: String) async throws -> VideoParseResult {
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法从链接中识别 Twitch 回放 ID") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法从链接中识别 Twitch 回放 ID")) }
         let json = try await gql(["query": Self.vodQuery(id: id)])
         let token = json["data"]["videoPlaybackAccessToken"]
         let video = json["data"]["video"]
         guard token.isObject, !token["value"].string.isEmpty else {
             if json["data"].isObject && !video.isObject {
-                throw VideoParseError(.notFound, "Twitch 回放不存在或已删除")
+                throw VideoParseError(.notFound, coreMessage("Twitch 回放不存在或已删除"))
             }
             if let message = json["errors"][0]["message"].string.nilIfBlank {
-                throw VideoParseError(.unknown, "Twitch 接口返回错误：\(message)")
+                throw VideoParseError(.unknown, coreMessage("Twitch 接口返回错误：%1$@", "\(message)"))
             }
-            throw VideoParseError(.unknown, "Twitch 回放播放令牌获取失败")
+            throw VideoParseError(.unknown, coreMessage("Twitch 回放播放令牌获取失败"))
         }
 
         let playlist = Self.usherURL(id: id, token: token["value"].string, signature: token["signature"].string,
@@ -120,10 +120,10 @@ struct TwitchParser: VideoParser {
         let r = try await OverseasHTTP.send(request, site: "Twitch")
         switch r.status {
         case 200..<300: break
-        case 429: throw VideoParseError(.blocked, "Twitch 接口请求过于频繁（HTTP 429），请稍后重试")
-        default: throw VideoParseError(.unknown, "Twitch 接口请求失败（HTTP \(r.status)）")
+        case 429: throw VideoParseError(.blocked, coreMessage("Twitch 接口请求过于频繁（HTTP 429），请稍后重试"))
+        default: throw VideoParseError(.unknown, coreMessage("Twitch 接口请求失败（HTTP %1$@）", "\(r.status)"))
         }
-        guard let json = r.json else { throw VideoParseError(.unknown, "Twitch 接口返回的不是合法 JSON") }
+        guard let json = r.json else { throw VideoParseError(.unknown, coreMessage("Twitch 接口返回的不是合法 JSON")) }
         return json
     }
 
@@ -198,12 +198,12 @@ struct TwitchParser: VideoParser {
         let info = body.isArray ? body[0] : body
         let code = info["error_code"].string
         if code == "vod_manifest_restricted" || code == "unauthorized_entitlements" {
-            return VideoParseError(.unsupported, "该 Twitch 回放仅限频道订阅者观看，暂不支持下载")
+            return VideoParseError(.unsupported, coreMessage("该 Twitch 回放仅限频道订阅者观看，暂不支持下载"))
         }
         let message = info["error"].string
-        if status == 404 { return VideoParseError(.notFound, "Twitch 回放不存在或已删除") }
+        if status == 404 { return VideoParseError(.notFound, coreMessage("Twitch 回放不存在或已删除")) }
         if !message.isEmpty { return VideoParseError(.unknown, "Twitch：\(message)（\(code)）") }
-        return VideoParseError(.unknown, "Twitch 回放播放列表获取失败（HTTP \(status)）")
+        return VideoParseError(.unknown, coreMessage("Twitch 回放播放列表获取失败（HTTP %1$@）", "\(status)"))
     }
 
     /// 回放封面：处理中的 404 占位图不要

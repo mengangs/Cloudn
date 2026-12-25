@@ -74,7 +74,7 @@ public final class BaiduResolver: ShareResolver, @unchecked Sendable {
     /// 转存到临时目录 → locatedownload 取 appall 明文直链（自带签名，删除转存后仍有效）→ 立即删除转存
     public func downloadLink(_ session: ShareSession, file: ShareFile) async throws -> DownloadLink {
         guard let cookie = await loginCookie() else {
-            throw CloudnError("百度网盘需要登录后才能下载，请到「我的」页登录百度网盘")
+            throw CloudnError(coreMessage("百度网盘需要登录后才能下载，请到「我的」页登录百度网盘"))
         }
         let info = try await shareInfo(session, cookie: cookie)
         let bdstoken = try await self.bdstoken(cookie)
@@ -82,7 +82,7 @@ public final class BaiduResolver: ShareResolver, @unchecked Sendable {
         let saved: String
         do {
             guard let first = try await transfer(info: info, sekey: session.stoken, fsIds: [file.fid], toDir: dir, cookie: cookie, bdstoken: bdstoken).first else {
-                throw CloudnError("转存失败：未返回新文件")
+                throw CloudnError(coreMessage("转存失败：未返回新文件"))
             }
             saved = first
         } catch {
@@ -117,12 +117,12 @@ public final class BaiduResolver: ShareResolver, @unchecked Sendable {
     private func verify(_ surl: String, pwd: String, cookie: String) async throws -> String {
         let r = try await client.send(.postForm("https://pan.baidu.com/share/verify?surl=\(surl)", [("pwd", pwd), ("vcode_str", ""), ("vcode", "")],
                                                 headers: [("Cookie", cookie), ("User-Agent", Self.webUA), ("Referer", "https://pan.baidu.com/s/1\(surl)")]))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
-        if json["errno"].int == -12 || json["errno"].int == -9 { throw CloudnError("提取码错误，请检查后重新解析", code: json["errno"].int) }
-        try Self.check(json, fallback: "验证提取码失败")
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
+        if json["errno"].int == -12 || json["errno"].int == -9 { throw CloudnError(coreMessage("提取码错误，请检查后重新解析"), code: json["errno"].int) }
+        try Self.check(json, fallback: coreText("验证提取码失败"))
         // randsk 已是 URL 编码形式，直接作为 sekey / BDCLND 使用
         let randsk = json["randsk"].string
-        guard !randsk.isEmpty else { throw CloudnError("未返回分享密钥") }
+        guard !randsk.isEmpty else { throw CloudnError(coreMessage("未返回分享密钥")) }
         return randsk
     }
 
@@ -141,12 +141,12 @@ public final class BaiduResolver: ShareResolver, @unchecked Sendable {
         if !sekey.isEmpty { url += "&sekey=\(sekey)" }
         let r = try await client.send(.get(url, headers: [("Cookie", Self.withBDCLND(cookie, sekey)), ("User-Agent", Self.webUA),
                                                           ("Referer", "https://pan.baidu.com/s/1\(surl)")]))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
         let errno = json["errno"].int
         if errno != 0 && sekey.isEmpty {
-            throw CloudnError(errno == -6 ? "该分享需要提取码，或需要先登录百度网盘" : "该分享需要提取码", code: errno)
+            throw CloudnError(errno == -6 ? coreText("该分享需要提取码，或需要先登录百度网盘") : coreText("该分享需要提取码"), code: errno)
         }
-        try Self.check(json, fallback: "获取分享文件列表失败")
+        try Self.check(json, fallback: coreText("获取分享文件列表失败"))
         await state.setInfo(surl, json["share_id"].string, json["uk"].string)
         let files = json["list"].array.map { item -> ShareFile in
             let isDir = item["isdir"].string == "1"
@@ -161,7 +161,7 @@ public final class BaiduResolver: ShareResolver, @unchecked Sendable {
     private func shareInfo(_ session: ShareSession, cookie: String) async throws -> (shareId: String, uk: String) {
         if let info = await state.shareInfo[session.shareId], !info.shareId.isEmpty { return info }
         _ = try await listPage(session, dir: "/", page: 1, cookie: cookie)
-        guard let info = await state.shareInfo[session.shareId], !info.shareId.isEmpty else { throw CloudnError("未获取到分享信息") }
+        guard let info = await state.shareInfo[session.shareId], !info.shareId.isEmpty else { throw CloudnError(coreMessage("未获取到分享信息")) }
         return info
     }
 
@@ -182,7 +182,7 @@ public final class BaiduResolver: ShareResolver, @unchecked Sendable {
     func bdstoken(_ cookie: String) async throws -> String {
         if let cached = await state.bdstoken[cookie] { return cached }
         guard let token = await templateVariable(cookie, fields: #"["bdstoken"]"#)?["bdstoken"].string, !token.isEmpty else {
-            throw CloudnError("百度网盘登录已失效，请到「我的」页重新登录")
+            throw CloudnError(coreMessage("百度网盘登录已失效，请到「我的」页重新登录"))
         }
         await state.setToken(cookie, token)
         return token
@@ -205,8 +205,8 @@ public final class BaiduResolver: ShareResolver, @unchecked Sendable {
         let r = try await client.send(.postForm(url, [("fsidlist", Self.fsidList(fsIds)), ("path", toDir)],
                                                 headers: [("Cookie", Self.withBDCLND(cookie, sekey)), ("User-Agent", Self.webUA),
                                                           ("Origin", "https://pan.baidu.com"), ("Referer", "https://pan.baidu.com/s/")]))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
-        try Self.check(json, fallback: "转存失败")
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
+        try Self.check(json, fallback: coreText("转存失败"))
         return json["extra"]["list"].array.map { $0["to"].string }.filter { !$0.isEmpty }
     }
 
@@ -222,8 +222,8 @@ public final class BaiduResolver: ShareResolver, @unchecked Sendable {
             let url = "https://pan.baidu.com/api/list?clienttype=0&app_id=\(Self.appId)&web=1&order=name&desc=0" +
                 "&dir=\(dir.formEncoded)&num=1000&page=\(page)"
             let r = try await client.send(.get(url, headers: [("Cookie", cookie), ("User-Agent", Self.netdiskUA)]))
-            guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
-            try Self.check(json, fallback: "获取文件夹失败")
+            guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
+            try Self.check(json, fallback: coreText("获取文件夹失败"))
             let items = json["list"].array
             all += items.filter { $0["isdir"].int == 1 }.map {
                 ShareFile(fid: $0["path"].string, name: $0["server_filename"].string, size: 0, isDirectory: true, parentId: dir)
@@ -245,9 +245,9 @@ public final class BaiduResolver: ShareResolver, @unchecked Sendable {
         let r = try await client.send(HTTPRequest(url: url, method: "POST",
                                                   headers: [("Cookie", cookie), ("User-Agent", Self.netdiskUA), ("Content-Type", "application/x-www-form-urlencoded")],
                                                   body: Data("0".utf8)))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
-        try Self.check(json, fallback: "获取下载链接失败")
-        guard let link = Self.pickURL(json["urls"].array) else { throw CloudnError("百度网盘未返回下载链接") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
+        try Self.check(json, fallback: coreText("获取下载链接失败"))
+        guard let link = Self.pickURL(json["urls"].array) else { throw CloudnError(coreMessage("百度网盘未返回下载链接")) }
         return link
     }
 
@@ -316,8 +316,8 @@ extension BaiduResolver: DriveManager {
                 "&dir=\(dir.formEncoded)&num=100&page=\(page)"
             let r = try await client.send(.get(listURL, headers: [("Cookie", cookie), ("User-Agent", Self.netdiskUA),
                                                                   ("X-Requested-With", "XMLHttpRequest"), ("Referer", Self.diskReferer)]))
-            guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
-            try Self.check(json, fallback: "获取文件列表失败")
+            guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
+            try Self.check(json, fallback: coreText("获取文件列表失败"))
             let items = Self.parseDriveList(json, dir: dir)
             all += items
             if items.count < 100 { break }
@@ -327,7 +327,7 @@ extension BaiduResolver: DriveManager {
 
     /// locatedownload 按路径取明文直链；下载带 netdisk UA + Cookie
     public func driveDownloadLink(_ file: ShareFile) async throws -> DownloadLink {
-        guard !file.isDirectory else { throw CloudnError("文件夹不能直接下载") }
+        guard !file.isDirectory else { throw CloudnError(coreMessage("文件夹不能直接下载")) }
         guard let cookie = await loginCookie() else { throw SharePlatform.baidu.loginRequired }
         let link = try await locateDownload(file.fid, cookie: cookie)
         return DownloadLink(fileName: file.name, url: link, size: file.size,
@@ -342,8 +342,8 @@ extension BaiduResolver: DriveManager {
         let r = try await client.send(.postForm(create, [("path", Self.childPath(parentId, name)), ("isdir", "1"), ("block_list", "[]"),
                                                          ("method", "post"), ("dataType", "json")],
                                                 headers: [("Cookie", cookie), ("User-Agent", Self.netdiskUA), ("Referer", Self.diskReferer)]))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
-        try Self.check(json, fallback: "新建文件夹失败")
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
+        try Self.check(json, fallback: coreText("新建文件夹失败"))
     }
 
     public func rename(_ file: ShareFile, to name: String) async throws {
@@ -367,7 +367,7 @@ extension BaiduResolver: DriveManager {
     public func createShare(_ files: [ShareFile], expiry: ShareExpiry) async throws -> DriveShareLink {
         try expiry.require(in: shareExpiryOptions)
         let fsIds = files.map(\.token).filter { !$0.isEmpty }
-        guard !fsIds.isEmpty, fsIds.count == files.count else { throw CloudnError("请刷新列表后重试分享") }
+        guard !fsIds.isEmpty, fsIds.count == files.count else { throw CloudnError(coreMessage("请刷新列表后重试分享")) }
         guard let cookie = await loginCookie() else { throw SharePlatform.baidu.loginRequired }
         let bdstoken = try await self.bdstoken(cookie)
         let pwd = Self.randomSharePwd()
@@ -375,9 +375,9 @@ extension BaiduResolver: DriveManager {
         let r = try await client.send(.postForm(setURL, [("fid_list", Self.shareFidList(fsIds)), ("schannel", "4"), ("channel_list", "[]"),
                                                          ("period", String(expiry.days)), ("pwd", pwd)],
                                                 headers: [("Cookie", cookie), ("User-Agent", Self.netdiskUA), ("Referer", Self.diskReferer)]))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
-        try Self.check(json, fallback: "创建分享失败")
-        guard let link = Self.parseShareLink(json) else { throw CloudnError("未返回分享链接") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
+        try Self.check(json, fallback: coreText("创建分享失败"))
+        guard let link = Self.parseShareLink(json) else { throw CloudnError(coreMessage("未返回分享链接")) }
         return DriveShareLink(url: link, pwd: pwd)
     }
 
@@ -401,8 +401,8 @@ extension BaiduResolver: DriveManager {
             (newVerify ? "&newVerify=1" : "") + "&clienttype=0&app_id=\(Self.appId)&web=1"
         let r = try await client.send(.postForm(target, [("filelist", filelist)],
                                                 headers: [("Cookie", cookie), ("User-Agent", Self.netdiskUA), ("Referer", Self.diskReferer)]))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
-        try Self.check(json, fallback: "操作失败")
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
+        try Self.check(json, fallback: coreText("操作失败"))
     }
 
     static func parseDriveList(_ json: JSON, dir: String) -> [ShareFile] {
@@ -476,7 +476,7 @@ extension BaiduResolver: DriveUploader {
     public func upload(_ file: URL, name: String, to folderId: String, progress: UploadProgress) async throws {
         guard let cookie = await loginCookie() else { throw SharePlatform.baidu.loginRequired }
         let size = FileChunks.size(of: file)
-        guard size > 0 else { throw CloudnError("百度网盘不支持上传空文件") }
+        guard size > 0 else { throw CloudnError(coreMessage("百度网盘不支持上传空文件")) }
         let sliceSize = Self.uploadSliceSize(for: size)
         let hashes = try Self.uploadHashes(file, sliceSize: sliceSize, progress: progress.hashing(total: size))
         let bdstoken = try await self.bdstoken(cookie)
@@ -490,12 +490,12 @@ extension BaiduResolver: DriveUploader {
         var pre = try await uploadForm(precreateURL, Self.precreateForm(path: path, size: size, blockList: blockList, contentMD5: hashes.contentMD5,
                                                                         sliceMD5: hashes.sliceMD5, targetPath: target,
                                                                         mtime: times.mtime, ctime: times.ctime),
-                                       cookie: cookie, fallback: "预上传失败")
+                                       cookie: cookie, fallback: coreText("预上传失败"))
         // 秒传：服务端已有同内容文件
         if pre["return_type"].int == 2 { progress(.finishing, 1); return }
         var uploadId = pre["uploadid"].string
         for round in 0..<2 {
-            guard !uploadId.isEmpty else { throw CloudnError("百度网盘未返回上传 ID") }
+            guard !uploadId.isEmpty else { throw CloudnError(coreMessage("百度网盘未返回上传 ID")) }
             do {
                 try await uploadBlocks(file, missing: Self.missingBlocks(pre, count: parts.count), parts: parts, blocks: hashes.blocks,
                                        path: path, uploadId: uploadId, cookie: cookie, progress: progress)
@@ -505,7 +505,7 @@ extension BaiduResolver: DriveUploader {
                 pre = try await uploadForm(precreateURL, Self.precreateForm(path: path, size: size, blockList: blockList, contentMD5: "",
                                                                             sliceMD5: "", targetPath: target,
                                                                             mtime: times.mtime, ctime: times.ctime),
-                                           cookie: cookie, fallback: "预上传失败")
+                                           cookie: cookie, fallback: coreText("预上传失败"))
                 if pre["return_type"].int == 2 { progress(.finishing, 1); return }
                 uploadId = pre["uploadid"].string
             }
@@ -515,7 +515,7 @@ extension BaiduResolver: DriveUploader {
         let createURL = "https://pan.baidu.com/api/create?isdir=0&rtype=1&bdstoken=\(bdstoken)&app_id=\(Self.appId)&channel=chunlei&web=1&clienttype=0"
         _ = try await uploadForm(createURL, Self.createForm(path: path, size: size, uploadId: uploadId, blockList: blockList, targetPath: target,
                                                             mtime: times.mtime, ctime: times.ctime),
-                                 cookie: cookie, fallback: "创建文件失败")
+                                 cookie: cookie, fallback: coreText("创建文件失败"))
         progress(.finishing, 1)
     }
 
@@ -649,16 +649,16 @@ extension BaiduResolver: DriveUploader {
     static func checkSuperfile(_ text: String, status: Int, expectedMD5: String) throws {
         let lower = text.lowercased()
         if lower.contains("uploadid") && (lower.contains("invalid") || lower.contains("expired") || lower.contains("not found")) {
-            throw CloudnError("百度网盘上传 ID 已过期", code: uploadIdExpiredCode)
+            throw CloudnError(coreMessage("百度网盘上传 ID 已过期"), code: uploadIdExpiredCode)
         }
         guard (200..<300).contains(status), let json = JSON(text: text), json.isObject else {
-            throw CloudnError("百度网盘分片上传失败（HTTP \(status)）")
+            throw CloudnError(coreMessage("百度网盘分片上传失败（HTTP %1$@）", "\(status)"))
         }
         let errorCode = json["error_code"].int
         let errno = json["errno"].int
         guard errorCode == 0 && errno == 0 else {
             let msg = json.string("error_msg", "errmsg", "err_msg")
-            throw CloudnError(msg.isEmpty ? "百度网盘分片上传失败（error_code=\(errorCode) errno=\(errno)）" : msg,
+            throw CloudnError(msg.isEmpty ? coreText("百度网盘分片上传失败（error_code=%1$@ errno=%2$@）", "\(errorCode)", "\(errno)") : msg,
                               code: errorCode != 0 ? errorCode : errno)
         }
         let md5 = json["md5"].string.lowercased()
@@ -680,9 +680,9 @@ extension BaiduResolver: DriveUploader {
     private func uploadForm(_ url: String, _ form: [(String, String)], cookie: String, fallback: String) async throws -> JSON {
         let r = try await client.send(.postForm(url, form, headers: [("Cookie", cookie), ("User-Agent", Self.netdiskUA),
                                                                      ("Referer", Self.diskReferer)]))
-        guard let json = r.json, json.isObject else { throw CloudnError("响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("响应解析失败（HTTP %1$@）", "\(r.status)")) }
         let errno = json["errno"].int
-        if errno == -6 || errno == 111 { throw CloudnError("百度网盘登录已失效，请到「我的」页重新登录", code: errno) }
+        if errno == -6 || errno == 111 { throw CloudnError(coreMessage("百度网盘登录已失效，请到「我的」页重新登录"), code: errno) }
         try Self.check(json, fallback: fallback)
         return json
     }
@@ -712,7 +712,7 @@ extension BaiduResolver: DriveUploader {
             let headers: [(String, String)] = [("Cookie", cookie), ("User-Agent", Self.netdiskUA), ("Content-Type", form.contentType)]
             let base = sent
             let length = part.length
-            var lastError: Error = CloudnError("百度网盘分片上传失败")
+            var lastError: Error = CloudnError(coreMessage("百度网盘分片上传失败"))
             var ok = false
             for _ in 0..<3 where !ok {
                 do {

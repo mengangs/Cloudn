@@ -71,7 +71,7 @@ public enum OverseasAccount {
     public static func manualHint(_ kind: AccountKind) -> String {
         let keys = keyCookies(kind)
         guard !keys.isEmpty else { return "" }
-        return "需包含 " + keys.joined(separator: " 与 ")
+        return coreText("需包含 ") + keys.joined(separator: " 与 ")
     }
 
     // MARK: 用户 ID（用于接口不可用时的兜底名称：带上 ID 末尾，避免多个账号同名互相覆盖）

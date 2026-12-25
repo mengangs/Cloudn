@@ -11,18 +11,18 @@ extension Pan123Resolver: DriveOfflineDownloader {
     static let offlineDeletePath = "/b/api/offline_download/task/delete"
 
     public var offlineSchemes: [String] { ["magnet:", "http"] }
-    public var offlineNote: String { "支持磁力与网址链接。离线下载的次数与可用性取决于 123 云盘会员权益" }
+    public var offlineNote: String { coreText("支持磁力与网址链接。离线下载的次数与可用性取决于 123 云盘会员权益") }
 
     public func addOfflineTask(_ url: String, to folderId: String) async throws -> String? {
         let link = url.trimmed
-        guard !link.isEmpty else { throw CloudnError("链接无效") }
-        guard let dir = Int64(folderId.nilIfBlank ?? "0") else { throw CloudnError("目标文件夹无效") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("链接无效")) }
+        guard let dir = Int64(folderId.nilIfBlank ?? "0") else { throw CloudnError(coreMessage("目标文件夹无效")) }
         let token = try await driveToken()
-        let resolved = try await offlineCall(Self.offlineResolvePath, ["urls": link], token: token, fallback: "解析链接失败")
+        let resolved = try await offlineCall(Self.offlineResolvePath, ["urls": link], token: token, fallback: coreText("解析链接失败"))
         let resource = try Self.parseOfflineResolve(resolved)
         let submitted = try await offlineCall(Self.offlineSubmitPath,
                                               Self.offlineSubmitBody(resourceId: resource.id, fileIds: resource.fileIds, uploadDir: dir),
-                                              token: token, fallback: "提交离线任务失败")
+                                              token: token, fallback: coreText("提交离线任务失败"))
         try Self.checkOfflineSubmit(submitted)
         return resource.name
     }
@@ -31,7 +31,7 @@ extension Pan123Resolver: DriveOfflineDownloader {
         let token = try await driveToken()
         var all: [OfflineTask] = []
         for page in 1...5 {
-            let json = try await offlineCall(Self.offlineListPath, Self.offlineListBody(page: page), token: token, fallback: "获取离线任务失败")
+            let json = try await offlineCall(Self.offlineListPath, Self.offlineListBody(page: page), token: token, fallback: coreText("获取离线任务失败"))
             let tasks = Self.parseOfflineTasks(json)
             all += tasks
             if tasks.isEmpty || page * 100 >= json["data"]["total"].int { break }
@@ -43,7 +43,7 @@ extension Pan123Resolver: DriveOfflineDownloader {
         let taskIds = ids.compactMap { Int64($0) }
         guard !taskIds.isEmpty else { return }
         let token = try await driveToken()
-        _ = try await offlineCall(Self.offlineDeletePath, ["task_ids": taskIds], token: token, fallback: "删除离线任务失败")
+        _ = try await offlineCall(Self.offlineDeletePath, ["task_ids": taskIds], token: token, fallback: coreText("删除离线任务失败"))
     }
 
     /// 签名 path 必须与请求 path 逐字一致
@@ -65,24 +65,24 @@ extension Pan123Resolver: DriveOfflineDownloader {
 
     /// data.list[0]：result != 0 为解析失败（err_msg）；files 为可选文件，默认全选
     static func parseOfflineResolve(_ json: JSON) throws -> (id: Int64, fileIds: [Int64], name: String?) {
-        guard let item = json["data"]["list"].array.first else { throw CloudnError("链接解析失败") }
+        guard let item = json["data"]["list"].array.first else { throw CloudnError(coreMessage("链接解析失败")) }
         if item["result"].int != 0 {
-            throw CloudnError(item["err_msg"].string.nilIfBlank ?? "链接无效或暂不支持", code: item["err_code"].int)
+            throw CloudnError(item["err_msg"].string.nilIfBlank ?? coreText("链接无效或暂不支持"), code: item["err_code"].int)
         }
         let id = item["id"].int64
-        guard id != 0 else { throw CloudnError("链接解析失败") }
+        guard id != 0 else { throw CloudnError(coreMessage("链接解析失败")) }
         let files = item["files"].array
         let fileIds = files.map { $0["id"].int64 }.filter { $0 > 0 }
-        guard !fileIds.isEmpty else { throw CloudnError("链接里没有可下载的文件") }
+        guard !fileIds.isEmpty else { throw CloudnError(coreMessage("链接里没有可下载的文件")) }
         let name = item.string("name", "resource_name", "file_name").nilIfBlank
             ?? (files.count == 1 ? files[0].string("name", "file_name").nilIfBlank : nil)
         return (id, fileIds, name)
     }
 
     static func checkOfflineSubmit(_ json: JSON) throws {
-        guard let task = json["data"]["task_list"].array.first else { throw CloudnError("提交离线任务失败") }
+        guard let task = json["data"]["task_list"].array.first else { throw CloudnError(coreMessage("提交离线任务失败")) }
         guard task["result"].int == 0, task["task_id"].int64 != 0 else {
-            throw CloudnError(task.string("err_msg", "message").nilIfBlank ?? "提交离线任务失败")
+            throw CloudnError(task.string("err_msg", "message").nilIfBlank ?? coreText("提交离线任务失败"))
         }
     }
 
@@ -94,7 +94,7 @@ extension Pan123Resolver: DriveOfflineDownloader {
             let state: OfflineTaskState
             switch t["status"].int {
             case 2: state = .done
-            case 1: state = .failed(t.string("err_msg", "message").nilIfBlank ?? "离线下载失败")
+            case 1: state = .failed(t.string("err_msg", "message").nilIfBlank ?? coreText("离线下载失败"))
             case 0, 3: state = .running
             default: state = .waiting
             }

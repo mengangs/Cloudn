@@ -63,16 +63,16 @@ struct RedditParser: VideoParser {
             // v.redd.it 没跳到帖子：直接按视频 ID 取流
             return try await buildBareVideo(vredd, link: link)
         }
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法从链接中识别 Reddit 帖子 ID") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法从链接中识别 Reddit 帖子 ID")) }
 
         let post = try await fetchPost(id: id, cookie: cookie)
         let items = Self.items(post)
         if items.isEmpty {
             if let delegated = try await delegateImgur(post) { return delegated }
             if !post["removed_by_category"].string.isEmpty {
-                throw VideoParseError(.notFound, "帖子已被删除或移除")
+                throw VideoParseError(.notFound, coreMessage("帖子已被删除或移除"))
             }
-            throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频")
+            throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频"))
         }
         return try await build(post: post, id: id, items: items)
     }
@@ -93,13 +93,13 @@ struct RedditParser: VideoParser {
         }
         guard let json = r.json else {
             switch r.status {
-            case 404, 410: throw VideoParseError(.notFound, "帖子不存在（HTTP \(r.status)）")
+            case 404, 410: throw VideoParseError(.notFound, coreMessage("帖子不存在（HTTP %1$@）", "\(r.status)"))
             case 403, 429:
                 if Self.hasLoginCookie(cookie) {
-                    throw VideoParseError(.blocked, "Reddit 拒绝了请求（HTTP \(r.status)），请稍后重试；若持续失败，请到「我的」页重新登录 Reddit")
+                    throw VideoParseError(.blocked, coreMessage("Reddit 拒绝了请求（HTTP %1$@），请稍后重试；若持续失败，请到「我的」页重新登录 Reddit", "\(r.status)"))
                 }
-                throw VideoParseError(.blocked, "Reddit 拒绝了匿名请求（HTTP \(r.status)），请稍后重试或切换网络；到「我的」页登录 Reddit 后可避开游客限制")
-            default: throw VideoParseError(.unknown, "Reddit 接口请求失败（HTTP \(r.status)）")
+                throw VideoParseError(.blocked, coreMessage("Reddit 拒绝了匿名请求（HTTP %1$@），请稍后重试或切换网络；到「我的」页登录 Reddit 后可避开游客限制", "\(r.status)"))
+            default: throw VideoParseError(.unknown, coreMessage("Reddit 接口请求失败（HTTP %1$@）", "\(r.status)"))
             }
         }
         return try Self.postData(json)
@@ -213,8 +213,8 @@ struct RedditParser: VideoParser {
                 medias += OverseasVariants.medias(v.options, stem: stem, group: "video\(i + 1)", headers: mediaHeaders)
             }
         }
-        if medias.isEmpty { throw VideoParseError(.unknown, "视频还在处理中或无法获取播放地址，请稍后重试") }
-        let notice = silentCount > 0 ? "未能获取 Reddit 视频的音轨，下载的视频可能没有声音" : ""
+        if medias.isEmpty { throw VideoParseError(.unknown, coreMessage("视频还在处理中或无法获取播放地址，请稍后重试")) }
+        let notice = silentCount > 0 ? coreText("未能获取 Reddit 视频的音轨，下载的视频可能没有声音") : ""
         let permalink = post["permalink"].string
         let url = permalink.isEmpty ? "https://www.reddit.com/comments/\(id)/" : "https://www.reddit.com" + permalink
         let author = post["author"].string
@@ -229,10 +229,10 @@ struct RedditParser: VideoParser {
         item.hls = "https://v.redd.it/\(videoID)/HLSPlaylist.m3u8"
         item.dash = "https://v.redd.it/\(videoID)/DASHPlaylist.mpd"
         guard let v = await resolve(item) else {
-            throw VideoParseError(.notFound, "无法获取该 v.redd.it 视频，请复制帖子链接后重试")
+            throw VideoParseError(.notFound, coreMessage("无法获取该 v.redd.it 视频，请复制帖子链接后重试"))
         }
         let medias = OverseasVariants.medias(v.options, stem: "reddit_\(videoID)", group: "video", headers: mediaHeaders)
-        let notice = v.silent ? "未能获取 Reddit 视频的音轨，下载的视频可能没有声音" : ""
+        let notice = v.silent ? coreText("未能获取 Reddit 视频的音轨，下载的视频可能没有声音") : ""
         return VideoParseResult(platform: platform, title: "Reddit 视频 \(videoID)", url: link.url, medias: medias, notice: notice)
     }
 
@@ -247,15 +247,15 @@ struct RedditParser: VideoParser {
     static func postData(_ json: JSON) throws -> JSON {
         if json["error"].int == 403 || json["reason"].string.isEmpty == false {
             switch json["reason"].string {
-            case "quarantined": throw VideoParseError(.unknown, "该社区已被隔离，需要已确认进入该社区的 Reddit 账号才能查看，请到「我的」页登录 Reddit")
-            case "private": throw VideoParseError(.unknown, "该社区为私密社区，需要已获准加入的 Reddit 账号才能查看，请到「我的」页登录 Reddit")
-            case "banned": throw VideoParseError(.notFound, "该社区已被封禁")
-            default: throw VideoParseError(.blocked, "Reddit 拒绝访问（\(json["reason"].string)）")
+            case "quarantined": throw VideoParseError(.unknown, coreMessage("该社区已被隔离，需要已确认进入该社区的 Reddit 账号才能查看，请到「我的」页登录 Reddit"))
+            case "private": throw VideoParseError(.unknown, coreMessage("该社区为私密社区，需要已获准加入的 Reddit 账号才能查看，请到「我的」页登录 Reddit"))
+            case "banned": throw VideoParseError(.notFound, coreMessage("该社区已被封禁"))
+            default: throw VideoParseError(.blocked, coreMessage("Reddit 拒绝访问（%1$@）", "\(json["reason"].string)"))
             }
         }
-        if json["error"].int == 404 { throw VideoParseError(.notFound, "帖子不存在") }
+        if json["error"].int == 404 { throw VideoParseError(.notFound, coreMessage("帖子不存在")) }
         let post = json[0]["data"]["children"][0]["data"]
-        guard post.isObject else { throw VideoParseError(.notFound, "帖子不存在或不可见") }
+        guard post.isObject else { throw VideoParseError(.notFound, coreMessage("帖子不存在或不可见")) }
         return post
     }
 

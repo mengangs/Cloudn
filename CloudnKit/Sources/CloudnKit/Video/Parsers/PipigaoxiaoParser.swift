@@ -15,12 +15,12 @@ struct PipigaoxiaoParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let pid = link.id
-        guard !pid.isEmpty, Int64(pid) != nil else { throw VideoParseError(.unsupported, "无法识别皮皮搞笑链接") }
+        guard !pid.isEmpty, Int64(pid) != nil else { throw VideoParseError(.unsupported, coreMessage("无法识别皮皮搞笑链接")) }
         let post = try await fetchPost(pid)
         let content = post["content"].string
         let base = FileNames.base(String(content.prefix(40)), fallback: "pipigx_\(pid)")
         let items = Self.mediaItems(post)
-        guard !items.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        guard !items.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         var medias: [VideoMedia] = []
         let videoCount = items.filter { $0.isVideo }.count
         let imageCount = items.count - videoCount
@@ -47,13 +47,13 @@ struct PipigaoxiaoParser: VideoParser {
 
     private func fetchPost(_ pid: String) async throws -> JSON {
         let body = Data("{\"pid\":\(pid),\"type\":\"post\",\"mid\":null}".utf8)
-        var lastError: Error = VideoParseError(.notFound, "皮皮搞笑作品不存在或已删除")
+        var lastError: Error = VideoParseError(.notFound, coreMessage("皮皮搞笑作品不存在或已删除"))
         for endpoint in Self.endpoints {
             let headers: [(String, String)] = [("User-Agent", Self.apiUA), ("Referer", endpoint), ("Content-Type", "application/json")]
             do {
                 let r = try await VideoHTTP.send(HTTPRequest(url: endpoint, method: "POST", headers: headers, body: body))
-                try VideoHTTP.requireSuccess(r, "皮皮搞笑作品")
-                guard let json = r.json else { throw VideoParseError(.unknown, "皮皮搞笑返回的不是合法 JSON") }
+                try VideoHTTP.requireSuccess(r, coreText("皮皮搞笑作品"))
+                guard let json = r.json else { throw VideoParseError(.unknown, coreMessage("皮皮搞笑返回的不是合法 JSON")) }
                 return try Self.post(json)
             } catch let e as VideoParseError where e.kind == .notFound {
                 throw e
@@ -69,10 +69,10 @@ struct PipigaoxiaoParser: VideoParser {
     static func post(_ payload: JSON) throws -> JSON {
         let msg = payload["msg"].string
         if payload.has("msg") && !msg.isEmpty {
-            throw VideoParseError(.notFound, "皮皮搞笑：\(msg)")
+            throw VideoParseError(.notFound, coreMessage("皮皮搞笑：%1$@", "\(msg)"))
         }
         let post = payload["data"]["post"]
-        guard post.isObject else { throw VideoParseError(.notFound, "皮皮搞笑作品不存在或已删除") }
+        guard post.isObject else { throw VideoParseError(.notFound, coreMessage("皮皮搞笑作品不存在或已删除")) }
         return post
     }
 

@@ -72,7 +72,7 @@ public final class CtFileResolver: ShareResolver, @unchecked Sendable {
         }
         let dir = try await getDir(shareKey: session.shareId, url: url, pwd: pwd, dirId: dirId)
         let listURL = dir["url"].string.trimmed
-        guard !listURL.isEmpty else { throw CloudnError("城通网盘没有返回文件列表，分享可能已失效") }
+        guard !listURL.isEmpty else { throw CloudnError(coreMessage("城通网盘没有返回文件列表，分享可能已失效")) }
         let base = listURL.hasPrefix("http") ? listURL : Self.apiBase + listURL
         var all: [ShareFile] = []
         var seen = Set<String>()
@@ -80,7 +80,7 @@ public final class CtFileResolver: ShareResolver, @unchecked Sendable {
         for _ in 0..<50 {
             let pageURL = base + (base.contains("?") ? "&" : "?") + Self.pageParams(start: start, length: Self.pageSize) + "&_=\(Self.millis())"
             let r = try await client.send(.get(pageURL, headers: Self.ajaxHeaders(url)))
-            guard let json = r.json, json.isObject else { throw CloudnError("城通网盘列表请求失败（HTTP \(r.status)）") }
+            guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("城通网盘列表请求失败（HTTP %1$@）", "\(r.status)")) }
             let rows = json["aaData"].array
             for row in rows {
                 guard let f = Self.parseRow(row, parent: dirId), seen.insert(f.fid).inserted else { continue }
@@ -94,7 +94,7 @@ public final class CtFileResolver: ShareResolver, @unchecked Sendable {
     }
 
     public func downloadLink(_ session: ShareSession, file: ShareFile) async throws -> DownloadLink {
-        guard !file.isDirectory else { throw CloudnError("文件夹无法直接下载") }
+        guard !file.isDirectory else { throw CloudnError(coreMessage("文件夹无法直接下载")) }
         let (pwd, rootURL) = Self.decodeToken(session.stoken)
         let url = file.token.hasPrefix("http") ? file.token : (rootURL.nilIfBlank ?? Self.fileURLPrefix + file.fid)
         let info = try await getFile(shareKey: file.fid, url: url, pwd: pwd)
@@ -102,14 +102,14 @@ public final class CtFileResolver: ShareResolver, @unchecked Sendable {
         let uid = info["userid"].string.nilIfBlank ?? parts.first ?? ""
         let fid = info["file_id"].string.nilIfBlank ?? (parts.count > 1 ? parts[1] : "")
         let chk = info["file_chk"].string
-        guard !uid.isEmpty, !fid.isEmpty, !chk.isEmpty else { throw CloudnError("城通网盘下载参数不完整，分享可能已失效或提取码不对") }
+        guard !uid.isEmpty, !fid.isEmpty, !chk.isEmpty else { throw CloudnError(coreMessage("城通网盘下载参数不完整，分享可能已失效或提取码不对")) }
         let query = [("uid", uid), ("fid", fid), ("file_chk", chk), ("start_time", info["start_time"].string),
                      ("wait_seconds", info["wait_seconds"].string), ("rd", Self.random())]
         let r = try await client.send(.get(Self.apiBase + "/get_down_url.php?" + Self.query(query), headers: Self.ajaxHeaders(url)))
-        guard let json = r.json, json.isObject else { throw CloudnError("城通网盘下载接口请求失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("城通网盘下载接口请求失败（HTTP %1$@）", "\(r.status)")) }
         let link = json["downurl"].string
         guard !link.isEmpty else {
-            throw CloudnError(json["message"].string.nilIfBlank.map { "城通网盘：\($0)" } ?? "城通网盘没有返回下载地址，分享可能已失效")
+            throw CloudnError(json["message"].string.nilIfBlank.map { "城通网盘：\($0)" } ?? coreText("城通网盘没有返回下载地址，分享可能已失效"))
         }
         let size = file.size > 0 ? file.size : ByteFormat.parseDisplay(info["file_size"].string)
         return DownloadLink(fileName: file.name, url: link, size: size, headers: ["User-Agent": Self.ua, "Referer": url])
@@ -121,7 +121,7 @@ public final class CtFileResolver: ShareResolver, @unchecked Sendable {
     private func getFile(shareKey: String, url: String, pwd: String) async throws -> JSON {
         let query = [("path", Self.pathKind(url)), ("f", shareKey), ("passcode", pwd), ("r", Self.random()), ("ref", ""), ("url", url)]
         let r = try await client.send(.get(Self.apiBase + "/getfile.php?" + Self.query(query), headers: Self.ajaxHeaders(url)))
-        guard let json = r.json, json.isObject else { throw CloudnError("城通网盘请求失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("城通网盘请求失败（HTTP %1$@）", "\(r.status)")) }
         let file = json["file"]
         guard file.isObject, !file["file_chk"].string.isEmpty || !file["file_name"].string.isEmpty else {
             throw Self.fileError(json)
@@ -135,7 +135,7 @@ public final class CtFileResolver: ShareResolver, @unchecked Sendable {
         let query = [("path", Self.pathKind(url)), ("d", shareKey), ("folder_id", ctx.folderId), ("fk", ctx.folderKey), ("passcode", pwd),
                      ("r", Self.random()), ("ref", ""), ("url", url)]
         let r = try await client.send(.get(Self.apiBase + "/getdir.php?" + Self.query(query), headers: Self.ajaxHeaders(url)))
-        guard let json = r.json, json.isObject else { throw CloudnError("城通网盘请求失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("城通网盘请求失败（HTTP %1$@）", "\(r.status)")) }
         let dir = json["file"]
         guard dir.isObject, !dir["url"].string.trimmed.isEmpty else { throw Self.fileError(json) }
         return dir
@@ -145,10 +145,10 @@ public final class CtFileResolver: ShareResolver, @unchecked Sendable {
         let code = json["code"].int
         let message = json["file"]["message"].string.nilIfBlank ?? json["message"].string
         if code == 423 || code == 401 || message.contains("密码") || message.contains("提取码") {
-            return CloudnError("城通网盘提取码错误或缺失，请填写后重新解析", code: code)
+            return CloudnError(coreMessage("城通网盘提取码错误或缺失，请填写后重新解析"), code: code)
         }
-        if code == 404 || message.contains("不存在") || message.contains("删除") { return CloudnError("城通网盘分享不存在或已被删除", code: code) }
-        return CloudnError(message.nilIfBlank.map { "城通网盘：\($0)" } ?? "城通网盘分享解析失败（\(code)），可能已失效", code: code)
+        if code == 404 || message.contains("不存在") || message.contains("删除") { return CloudnError(coreMessage("城通网盘分享不存在或已被删除"), code: code) }
+        return CloudnError(message.nilIfBlank.map { "城通网盘：\($0)" } ?? coreText("城通网盘分享解析失败（%1$@），可能已失效", "\(code)"), code: code)
     }
 
     struct DirectoryContext: Equatable {
