@@ -22,14 +22,6 @@ jobs:
           python-version: '3.12'
       - run: pip install -r scripts/localization-requirements.txt
       - run: python3 scripts/validate-localizations.py
-      - run: bash scripts/test-core.sh
-      - name: Build and launch on the simulator
-        run: |
-          xcodebuild -project Cloudn.xcodeproj -scheme Cloudn -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
-            CODE_SIGNING_ALLOWED=NO build
-          python3 scripts/validate-localizations.py --built-app build/sim/Build/Products/Debug-iphonesimulator/Cloudn.app
-          bash scripts/simulator-smoke.sh build/sim/Build/Products/Debug-iphonesimulator/Cloudn.app
       - name: Package and prepare source
         env:
           TAG: ${{ github.ref_name }}
@@ -51,6 +43,18 @@ jobs:
             build/distribution/Cloudn.ipa.sha256
             build/distribution/source.json
           if-no-files-found: error
+
+      - name: Run macOS core and localization tests
+        timeout-minutes: 12
+        run: bash scripts/test-core.sh
+      - name: Build and launch on the simulator
+        timeout-minutes: 25
+        run: |
+          xcodebuild -project Cloudn.xcodeproj -scheme Cloudn -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO build
+          python3 scripts/validate-localizations.py --built-app build/sim/Build/Products/Debug-iphonesimulator/Cloudn.app
+          bash scripts/simulator-smoke.sh build/sim/Build/Products/Debug-iphonesimulator/Cloudn.app
 
   publish:
     needs: package

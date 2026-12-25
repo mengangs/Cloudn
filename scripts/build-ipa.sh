@@ -29,7 +29,7 @@ for bundle in "$app" "$app/PlugIns/"*.appex "$app/Frameworks/"*.framework; do
   [[ -d "$bundle" ]] || continue
   executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$bundle/Info.plist")
   binary="$bundle/$executable"
-  xcrun lipo -verify_arch arm64 "$binary"
+  xcrun lipo "$binary" -verify_arch arm64
   xcrun vtool -show-build "$binary"
   xcrun otool -L "$binary"
 done
