@@ -606,7 +606,7 @@ struct VideoResultView: View {
         Task {
             defer { savingSubtitles.remove(track.id) }
             do {
-                let name = try await app.saveSubtitle(track, title: result.title.isEmpty ? result.platform.localizedName : result.title,
+                let name = try await app.saveSubtitle(track, title: result.title.isEmpty ? result.platform.displayName : result.title,
                                                       source: result.platform.displayName, page: result.url)
                 app.show(l10n("字幕已加入下载：%1$@", "\(name)"))
             } catch {

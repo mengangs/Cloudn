@@ -194,7 +194,7 @@ final class DownloadStore {
         switch item.request.refresh {
         case .drive(let platform, let file):
             guard let manager = resolvers.manager(for: platform) else {
-                throw CloudnError(l10n("%1$@暂不支持重新取链，请到「我的网盘」重新下载", "\(platform.displayName)"))
+                throw CloudnError(l10n("%1$@暂不支持重新取链，请到「我的网盘」重新下载", "\(platform.localizedName)"))
             }
             let link = try await manager.driveDownloadLink(file.file)
             background.cancel(itemId: item.id)

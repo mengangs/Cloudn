@@ -251,7 +251,7 @@ final class AppModel {
     /// 网盘更新：打开发布说明里的网盘分享，找到最大的 .ipa 直接下载；做不到（要登录、要验证、没有安装包）就打开分享页让用户自己选
     func startUpdateDownload(_ share: ParsedShare) async {
         do {
-            guard let resolver = resolvers.resolver(for: share.platform) else { throw CloudnError(l10n("暂不支持%1$@", "\(share.platform.displayName)")) }
+            guard let resolver = resolvers.resolver(for: share.platform) else { throw CloudnError(l10n("暂不支持%1$@", "\(share.platform.localizedName)")) }
             let session = try await resolver.openSession(share, pwd: share.pwd)
             guard let file = try await UpdatePackage.findPackage(resolver: resolver, session: session) else {
                 throw CloudnError(l10n("分享里没有找到 .ipa 安装包"))
@@ -263,7 +263,7 @@ final class AppModel {
             show(l10n("已开始下载 %1$@", "\(file.name)"))
         } catch {
             var text = share.url
-            if let pwd = share.pwd, !pwd.isEmpty, ShareLinkParser.parse(text)?.pwd != pwd { text += l10n(" 提取码：%1$@", "\(pwd)") }
+            if let pwd = share.pwd, !pwd.isEmpty, ShareLinkParser.parse(text)?.pwd != pwd { text += " 提取码：\(pwd)" }
             pendingInput = text
             selectedTab = .resolve
             show(l10n("自动下载失败，已打开分享页：%1$@", "\(error.localizedDescription)"), error: true)

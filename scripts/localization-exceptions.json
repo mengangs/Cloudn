@@ -1,5 +1,10 @@
 [
   {
+    "file": "Cloudn/App/AppModel.swift",
+    "literal": " 提取码：",
+    "reason": "Existing parser marker appended to a share payload so the saved link can be resolved again."
+  },
+  {
     "file": "Cloudn/Services/AccountStore.swift",
     "literal": "用户",
     "reason": "Existing integration, diagnostic or data value. Review before translating."

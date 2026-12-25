@@ -201,7 +201,7 @@ struct AddOfflineTaskView: View {
                             .focused($editing)
                     } footer: {
                         if !unsupported.isEmpty {
-                            Text(l10n("有 %1$@ 个链接%2$@不支持离线，将跳过", "\(unsupported.count)", "\(platform?.displayName ?? "")"))
+                            Text(l10n("有 %1$@ 个链接%2$@不支持离线，将跳过", "\(unsupported.count)", "\(platform?.localizedName ?? "")"))
                                 .foregroundStyle(Color.clayInk)
                         }
                     }

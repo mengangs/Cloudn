@@ -52,6 +52,7 @@ final class ShareBrowserModel: Hashable, Identifiable {
         return app.resolvers.resolver(for: share.platform)
     }
     var title: String { session?.title ?? share.platform.localizedName }
+    private var storedTitle: String { session?.title ?? share.platform.displayName }
     var currentDir: String { crumbs.last?.id ?? session?.rootId ?? "0" }
 
     /// 对应平台的主账号登录已失效（「我的」页检测出来的）
@@ -304,7 +305,7 @@ final class ShareBrowserModel: Hashable, Identifiable {
         }
         batch = (0, queue.count)
         // 多个文件归成一组：只选了一个文件夹时以它命名，否则用分享标题
-        let groupTitle = items.count == 1 && items[0].isDirectory ? items[0].name : title
+        let groupTitle = items.count == 1 && items[0].isDirectory ? items[0].name : storedTitle
         let group = queue.count > 1 ? DownloadGroup(title: groupTitle) : nil
         var failures = 0
         var lastError = ""
@@ -369,6 +370,6 @@ final class ShareBrowserModel: Hashable, Identifiable {
     var isBookmarked: Bool { app.bookmarks.isBookmarked(sourceText) }
 
     func toggleBookmark() {
-        app.bookmarks.toggle(title: title, text: sourceText, source: share.platform.displayName)
+        app.bookmarks.toggle(title: storedTitle, text: sourceText, source: share.platform.displayName)
     }
 }

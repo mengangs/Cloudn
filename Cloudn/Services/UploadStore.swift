@@ -51,7 +51,7 @@ final class UploadStore {
     /// 加入队列；超过平台单文件上限的直接提示
     func enqueue(_ files: [(url: URL, temporary: Bool, scoped: Bool)], platform: SharePlatform, folderId: String) {
         guard let uploader = resolvers.uploader(for: platform) else {
-            onMessage?(l10n("%1$@暂不支持上传", "\(platform.displayName)"), true)
+            onMessage?(l10n("%1$@暂不支持上传", "\(platform.localizedName)"), true)
             // 相册导出的临时文件没人再用，删掉
             for f in files where f.temporary { try? FileManager.default.removeItem(at: f.url) }
             return
