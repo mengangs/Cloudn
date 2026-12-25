@@ -66,7 +66,9 @@ def make_source(ipa, repository, tag, notes, out):
         "name": "Cloudn",
         "identifier": "com.mengangs.cloudn.localization.source",
         "description": description,
+        "localizedDescription": description,
         "website": base,
+        "websiteURL": base,
         "iconURL": icon,
         "apps": [{
             "name": info.get("CFBundleDisplayName", "Cloudn"),
@@ -78,7 +80,7 @@ def make_source(ipa, repository, tag, notes, out):
             "versions": [{
                 "version": version,
                 "buildVersion": info["CFBundleVersion"],
-                "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "date": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "localizedDescription": notes.read_text(encoding="utf-8").strip(),
                 "downloadURL": f"{base}/releases/download/{tag}/{ipa.name}",
                 "size": ipa.stat().st_size,

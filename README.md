@@ -1,3 +1,19 @@
+## English and Simplified Chinese
+
+This localization branch builds on [Cloudn v1.4.2](https://github.com/mengangs/Cloudn/releases/tag/v1.4.2). Cloudn resolves supported cloud shares, media links, and GitHub URLs on iPhone and iPad running iOS 17 or later.
+
+Open the **My Cloudn** tab, tap the gear, then choose **Appearance → Language**. Choose **System Default**, **English**, or **简体中文**. The preference persists across launches.
+
+To install a localization build, download the unsigned IPA and its checksum from a successful **CI** run in the fork, or from an explicitly published localization release. Use a compatible signing tool to sign and install the IPA. [Build and iPhone installation guide](BUILD.md)
+
+- [Localization and translation validation](LOCALIZATION.md)
+- [Upstream synchronization](UPSTREAM_SYNC.md)
+- [Changes](CHANGELOG.md)
+- [Verification and device test status](TEST_REPORT.md)
+- [Changed files](CHANGED_FILES.md)
+
+The original project, installation links, and attribution follow. Those upstream installation links deliver upstream builds.
+
 <div align="center">
 
 <picture>
