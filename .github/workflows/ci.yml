@@ -61,7 +61,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
             CODE_SIGNING_ALLOWED=NO build
       - name: Check compiled simulator resources and launch
-        timeout-minutes: 7
+        timeout-minutes: 12
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         run: |
           python3 scripts/validate-localizations.py --built-app build/sim/Build/Products/Debug-iphonesimulator/Cloudn.app

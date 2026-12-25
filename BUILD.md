@@ -1,5 +1,7 @@
 # Building and installing Cloudn
 
+The verified public IPA, checksum, and source are available in the [localization release](https://github.com/wacns/Cloudn/releases/tag/v1.4.3-localization.3).
+
 Cloudn targets iOS and iPadOS 17.0 or later. Use macOS and Xcode 16 or later for the synchronized Xcode project. CI uses a GitHub-hosted Intel macOS 15 runner with its latest stable available Xcode. CloudnKit is the local Swift 5.10 package and has no remote SwiftPM dependencies. CI exercises it with Swift 6.1 on Linux and the selected Xcode toolchain on macOS. Next to Xcode, install Python 3.12 and the two validator dependencies.
 
 ```sh
@@ -13,7 +15,7 @@ Open `Cloudn.xcodeproj`, select the shared **Cloudn** scheme, and choose an iOS 
 
 ## GitHub Actions
 
-Enable Actions on the fork. **CI** runs on branch pushes, pull requests, and manual dispatch. It validates source resources, runs CloudnKit tests, builds and launches the simulator app, then uploads the unsigned device IPA and checksum. **Release** accepts a pushed version tag or manual dispatch on an existing version tag. It requires a tag such as `v1.4.3-localization.1` whose numeric version matches the built marketing version and that release notes exist for the exact tag. The workflow runs the validator and package tests, uploads artifacts, and creates a release with `Cloudn.ipa`, `Cloudn.ipa.sha256`, and `source.json`. It fails if release creation for that tag is rejected, and never overwrites published assets. Ordinary CI uses read-only GitHub permissions.
+Enable Actions on the fork. **CI** runs on branch pushes, pull requests, and manual dispatch. It validates source resources, uploads the built unsigned device IPA and checksum, builds and launches the simulator app, and runs CloudnKit tests. **Release** accepts a pushed version tag or manual dispatch on an existing version tag. It requires a tag such as `v1.4.3-localization.1` whose numeric version matches the built marketing version and that release notes exist for the exact tag. The workflow runs the validator and package tests, uploads artifacts, and creates a release with `Cloudn.ipa`, `Cloudn.ipa.sha256`, and `source.json`. It fails if release creation for that tag is rejected, and never overwrites published assets. Ordinary CI uses read-only GitHub permissions.
 
 The fork's CI embeds its own repository in the IPA so in-app updates go to that fork's Releases. To select the same destination in a local build, set `CLOUDN_RELEASE_REPOSITORY=owner/repository` when invoking the build script. An empty setting preserves the upstream update endpoint.
 

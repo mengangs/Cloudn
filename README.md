@@ -1,5 +1,7 @@
 ## English and Simplified Chinese
 
+[Download Cloudn 1.4.3 Localization 3](https://github.com/wacns/Cloudn/releases/tag/v1.4.3-localization.3)
+
 This localization branch builds on [Cloudn v1.4.2](https://github.com/mengangs/Cloudn/releases/tag/v1.4.2). Cloudn resolves supported cloud shares, media links, and GitHub URLs on iPhone and iPad running iOS 17 or later.
 
 Open the **My Cloudn** tab, tap the gear, then choose **Appearance → Language**. Choose **System Default**, **English**, or **简体中文**. The preference persists across launches.

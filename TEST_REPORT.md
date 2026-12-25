@@ -12,9 +12,19 @@ The baseline is Cloudn v1.4.2 at `f6816f54dc0dedfe81b7233e66c7abe87ab5d51c`. Thi
 - Exercised IPA verification and source metadata generation with a synthetic ZIP test fixture. The script rejected a mismatched release tag and missing widget bundle. A separate synthetic bundle exercised binary string table verification and was rejected after changing its compiled English resource. The fixtures contain no runnable app and were discarded.
 - Invoked the unsigned IPA build script. It stopped at the Xcode availability check.
 
-## Requires macOS or iPhone
+## macOS verification
 
-The macOS workflows specify simulator compilation and launch in English, Simplified Chinese and French (unsupported locale), an unsigned device build, compiled bundle localization checks, and IPA structure/checksum verification. The simulator smoke script checks launch and termination, while the screens and picker require interaction. Local Linux has no Xcode or iOS SDK. The Linux verification produced no device IPA. GitHub Actions provides the device build and publication status.
+- On GitHub-hosted Intel macOS with Xcode 26.3, the [core and simulator job](https://github.com/wacns/Cloudn/actions/runs/51859484287/job/160330928658) ran 703 core tests with 678 passed, 25 opt-in live tests skipped and no failures. It compiled the simulator target, verified the compiled bilingual tables, and launched the app with English, Simplified Chinese and French OS language preferences.
+- The [earlier device build](https://github.com/wacns/Cloudn/actions/runs/51859010548/job/160329438987) compiled successfully. Its package check stopped at the argument order of Apple’s `lipo` command. The initial macOS test fixture timeout was corrected by launching Swift tests and the bound loopback server from one supervisor process.
+- The 25 original skips were opt-in live provider probes. A separate macOS run in the same job executed and passed all three selected public Google Drive fixture checks (file, folder, and slides). The other 22 opt-in provider probes were outside that check.
+
+## Published IPA
+
+- [Release v1.4.3-localization.3](https://github.com/wacns/Cloudn/releases/tag/v1.4.3-localization.3) packages version 1.4.3, build 16, from the tagged source. The [macOS build](https://github.com/wacns/Cloudn/actions/runs/51861404199/job/160337085074) produced the unsigned IPA. The [publication workflow](https://github.com/wacns/Cloudn/actions/runs/51862677311) checked the tag, verified the app source matched the successful macOS test and simulator build steps, and published all three assets.
+- Downloaded the IPA, SHA-256 file and source JSON from their unauthenticated public URLs. Independently checked ZIP integrity, both language resource bundles, Info.plist metadata, the arm64 device executables, the Share and WidgetKit extension identifiers, and the absence of embedded provisioning profiles or entitlement slots. The archive contains no embedded frameworks or dylibs. The source's icon URL resolves and its size and SHA-256 match the archive. The packaged update repository is `wacns/Cloudn`.
+- Bundle ID `com.mengangs.Cloudn`, minimum iOS 17.0, size 9,343,964 bytes. SHA-256 `603164badd71603fb5f8b090210bb3bad0a6f0e2b569067c8b803af21e42e434`.
+
+## Device verification checklist
 
 For the simulator and physical iPhone run, use a fresh install for onboarding and test an upgrade only with compatible signing. Check the following.
 
@@ -40,4 +50,4 @@ The project has upstream screenshot automation for its debug fixtures. The layou
 | LiveContainer | Its source importer reads the app and versions arrays, version, date, download URL and size. Its version model does not expose checksum verification. [LCAltStoreSourcesView.swift](https://github.com/LiveContainer/LiveContainer/blob/main/LiveContainerSwiftUI/Views/LCAltStoreSourcesView.swift) | Guest extensions are unsupported by the host. Cloudn launch, background transfers, Files and Keychain behavior require device testing. |
 | ESign | The artifact format is an unsigned IPA for compatible signing. | Pending |
 
-Review the language and data constraints in [LOCALIZATION.md](LOCALIZATION.md) and [BUILD.md](BUILD.md). Linux checks cannot verify signers, entitlements on an installed build, or iOS app lifetime behavior.
+Review the language and data constraints in [LOCALIZATION.md](LOCALIZATION.md) and [BUILD.md](BUILD.md). The simulator and unsigned device archive cannot verify signers, entitlements on an installed build, or iOS app lifetime behavior.
