@@ -65,25 +65,25 @@ extension GoogleDriveResolver {
         let reason = error["errors"][0]["reason"].string
         let message = error["message"].string
         switch (r.status, reason) {
-        case (401, _): return CloudnError("Google 云端硬盘登录已失效，请到「我的」页重新登录", code: 401)
-        case (_, "storageQuotaExceeded"), (_, "quotaExceeded"): return CloudnError("Google 云端硬盘空间不足")
-        case (404, _): return CloudnError("文件不存在或没有权限访问")
-        case (_, "exportSizeLimitExceeded"): return CloudnError("Google 文档超过 10MB，无法导出，请到网页版下载")
-        case (_, "downloadQuotaExceeded"): return CloudnError("这个文件下载次数过多，Google 暂时限制了下载，请稍后再试")
-        case (_, "cannotCopyFile"): return CloudnError("文件所有者禁止了复制")
-        case (_, "fileNotDownloadable"): return CloudnError("这种 Google 文件不能直接下载")
-        case (_, "rateLimitExceeded"), (_, "userRateLimitExceeded"), (429, _): return CloudnError("Google 请求太频繁，请稍后再试")
+        case (401, _): return CloudnError(coreMessage("Google 云端硬盘登录已失效，请到「我的」页重新登录"), code: 401)
+        case (_, "storageQuotaExceeded"), (_, "quotaExceeded"): return CloudnError(coreMessage("Google 云端硬盘空间不足"))
+        case (404, _): return CloudnError(coreMessage("文件不存在或没有权限访问"))
+        case (_, "exportSizeLimitExceeded"): return CloudnError(coreMessage("Google 文档超过 10MB，无法导出，请到网页版下载"))
+        case (_, "downloadQuotaExceeded"): return CloudnError(coreMessage("这个文件下载次数过多，Google 暂时限制了下载，请稍后再试"))
+        case (_, "cannotCopyFile"): return CloudnError(coreMessage("文件所有者禁止了复制"))
+        case (_, "fileNotDownloadable"): return CloudnError(coreMessage("这种 Google 文件不能直接下载"))
+        case (_, "rateLimitExceeded"), (_, "userRateLimitExceeded"), (429, _): return CloudnError(coreMessage("Google 请求太频繁，请稍后再试"))
         case (403, "insufficientFilePermissions"), (403, "insufficientPermissions"), (403, "forbidden"):
             if message.lowercased().contains("inherited") { return inheritedShareError }
-            return CloudnError("没有权限进行这个操作")
+            return CloudnError(coreMessage("没有权限进行这个操作"))
         default:
             if message.lowercased().contains("inherited") { return inheritedShareError }
-            if r.status >= 500 { return CloudnError("Google 云端硬盘暂时不可用（HTTP \(r.status)），请稍后重试") }
-            return CloudnError("Google 云端硬盘：\(message.nilIfBlank ?? "请求失败（HTTP \(r.status)）")")
+            if r.status >= 500 { return CloudnError(coreMessage("Google 云端硬盘暂时不可用（HTTP %1$@），请稍后重试", "\(r.status)")) }
+            return CloudnError(coreMessage("Google 云端硬盘：%1$@", "\(message.nilIfBlank ?? coreText("请求失败（HTTP %1$@）", "\(r.status)"))"))
         }
     }
 
-    static let inheritedShareError = CloudnError("这个分享继承自上级文件夹，请到上级文件夹里取消")
+    static let inheritedShareError = CloudnError(coreMessage("这个分享继承自上级文件夹，请到上级文件夹里取消"))
 
     static func folderRef(_ id: String) -> String { id.isEmpty ? "root" : id }
 
@@ -160,16 +160,16 @@ extension GoogleDriveResolver: DriveManager {
 
     /// 带 Authorization 头下载（访问令牌约 1 小时有效，超长下载中断后重试会重新取链）
     public func driveDownloadLink(_ file: ShareFile) async throws -> DownloadLink {
-        guard !file.isDirectory else { throw CloudnError("文件夹无法直接下载") }
+        guard !file.isDirectory else { throw CloudnError(coreMessage("文件夹无法直接下载")) }
         guard let token = try await driveToken() else { throw SharePlatform.gdrive.loginRequired }
         let headers = ["Authorization": "Bearer " + token, "User-Agent": Self.ua]
         if let kind = Self.docKind(mime: file.token) {
             guard let mime = Self.exportMime(kind)?.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else {
-                throw CloudnError("这种 Google 文档不能导出")
+                throw CloudnError(coreMessage("这种 Google 文档不能导出"))
             }
             return DownloadLink(fileName: file.name, url: Self.api + "/files/\(file.fid)/export?mimeType=\(mime)", size: 0, headers: headers)
         }
-        if file.token.hasPrefix("application/vnd.google-apps.") { throw CloudnError("这种 Google 文件（表单、站点等）不能下载") }
+        if file.token.hasPrefix("application/vnd.google-apps.") { throw CloudnError(coreMessage("这种 Google 文件（表单、站点等）不能下载")) }
         return DownloadLink(fileName: file.name, url: Self.api + "/files/\(file.fid)?alt=media&acknowledgeAbuse=true", size: file.size, headers: headers)
     }
 
@@ -210,7 +210,7 @@ extension GoogleDriveResolver: DriveManager {
     public var shareAudienceOptions: [ShareAudience] { [.anyone] }
     public var shareRoleOptions: [ShareRole] { ShareRole.allCases }
     public var shareOptionsNote: String {
-        "Google 的「知道链接的任何人」不能设密码和有效期。不想公开时，在下面的「已有的分享」里移除「知道链接的任何人」即可恢复为仅自己和被添加的人可见。"
+        coreText("Google 的「知道链接的任何人」不能设密码和有效期。不想公开时，在下面的「已有的分享」里移除「知道链接的任何人」即可恢复为仅自己和被添加的人可见。")
     }
     public var supportsShareManagement: Bool { true }
 
@@ -220,7 +220,7 @@ extension GoogleDriveResolver: DriveManager {
 
     /// 给每个文件加「知道链接的任何人」权限，返回各自的网页链接（多个时一行一个）
     public func createShare(_ files: [ShareFile], options: ShareOptions) async throws -> DriveShareLink {
-        guard !files.isEmpty else { throw CloudnError("请选择要分享的文件") }
+        guard !files.isEmpty else { throw CloudnError(coreMessage("请选择要分享的文件")) }
         var urls: [String] = []
         for file in files {
             try await apiRequest("POST", "/files/\(file.fid)/permissions?fields=id",
@@ -241,7 +241,7 @@ extension GoogleDriveResolver: DriveManager {
             guard var share = Self.parseShareInfo(p, url: url) else { continue }
             if let folder = Self.inheritedSource(p) {
                 if folderNames[folder] == nil {
-                    folderNames[folder] = (try? await apiRequest("GET", "/files/\(folder)?fields=name"))?["name"].string.nilIfBlank ?? "上级文件夹"
+                    folderNames[folder] = (try? await apiRequest("GET", "/files/\(folder)?fields=name"))?["name"].string.nilIfBlank ?? coreText("上级文件夹")
                 }
                 share = DriveShareInfo(id: Self.inheritedPrefix + folder + "|" + share.id, url: share.url, audience: share.audience,
                                        role: share.role, expires: share.expires, hasPassword: false, inheritedFrom: folderNames[folder])
@@ -268,13 +268,13 @@ extension GoogleDriveResolver: DriveManager {
         let audience: String
         switch p["type"].string {
         case "anyone": audience = ShareAudience.anyone.label
-        case "domain": audience = "\(p["domain"].string) 内的人"
-        default: audience = p["emailAddress"].string.nilIfBlank ?? p["displayName"].string.nilIfBlank ?? "指定的人"
+        case "domain": audience = coreText("%1$@ 内的人", "\(p["domain"].string)")
+        default: audience = p["emailAddress"].string.nilIfBlank ?? p["displayName"].string.nilIfBlank ?? coreText("指定的人")
         }
         let roleText: String
         switch role {
         case "writer", "fileOrganizer", "organizer": roleText = ShareRole.edit.label
-        case "commenter": roleText = "可评论"
+        case "commenter": roleText = coreText("可评论")
         default: roleText = ShareRole.view.label
         }
         let expires = p["expirationTime"].string.isEmpty ? "" : ISO8601DateFormatter.listText(p["expirationTime"].string)
@@ -285,7 +285,7 @@ extension GoogleDriveResolver: DriveManager {
     public func revokeShare(_ file: ShareFile, id: String) async throws {
         if id.hasPrefix(Self.inheritedPrefix) {
             let parts = id.dropFirst(Self.inheritedPrefix.count).split(separator: "|", maxSplits: 1).map(String.init)
-            guard parts.count == 2 else { throw CloudnError("分享信息有误，请刷新后再试") }
+            guard parts.count == 2 else { throw CloudnError(coreMessage("分享信息有误，请刷新后再试")) }
             try await apiRequest("DELETE", "/files/\(parts[0])/permissions/\(parts[1])")
             return
         }
@@ -306,7 +306,7 @@ extension GoogleDriveResolver: ShareSaver {
     /// Drive API 不能复制文件夹：只复制选中的文件（文件夹请进去后选择文件）
     public func save(_ session: ShareSession, files: [ShareFile], to folderId: String) async throws {
         let targets = files.filter { !$0.isDirectory }
-        guard !targets.isEmpty else { throw CloudnError("Google 云端硬盘不能复制文件夹，请进入文件夹后选择文件转存") }
+        guard !targets.isEmpty else { throw CloudnError(coreMessage("Google 云端硬盘不能复制文件夹，请进入文件夹后选择文件转存")) }
         var headers: [(String, String)] = []
         for file in targets {
             if !session.stoken.isEmpty { headers = [("X-Goog-Drive-Resource-Keys", "\(file.fid)/\(session.stoken)")] }
@@ -341,7 +341,7 @@ extension GoogleDriveResolver: DriveUploader {
             // 308 的 Range 是服务端实际收到的部分：没收全时从那里接着传，而不是假定整片都到了
             let next = Self.resumeOffset(r.header("Range"))
             stalls = next > offset ? 0 : stalls + 1
-            guard stalls < 3, next < size || size == 0 else { throw CloudnError("Google 云端硬盘上传中断，请重试") }
+            guard stalls < 3, next < size || size == 0 else { throw CloudnError(coreMessage("Google 云端硬盘上传中断，请重试")) }
             offset = next
         }
         progress(.finishing, 1)

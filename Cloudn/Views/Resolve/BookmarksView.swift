@@ -13,7 +13,7 @@ struct BookmarksView: View {
         NavigationStack {
             List {
                 if app.bookmarks.bookmarks.isEmpty {
-                    EmptyStateCard(icon: .star, title: "还没有收藏", detail: "在分享页点右上角的星标收藏").inList()
+                    EmptyStateCard(icon: .star, title: l10n("还没有收藏"), detail: l10n("在分享页点右上角的星标收藏")).inList()
                 }
                 Group {
                     ForEach(app.bookmarks.bookmarks) { b in
@@ -28,36 +28,36 @@ struct BookmarksView: View {
                                 }
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(b.title).foregroundStyle(Color.ink).lineLimit(2)
-                                    Text("\(b.source) · \(b.createdAt.formatted(date: .numeric, time: .omitted))")
+                                    Text("\(l10n(b.source)) · \(b.createdAt.formatted(Date.FormatStyle(date: .numeric, time: .omitted, locale: appLocale)))")
                                         .font(.caption).foregroundStyle(Color.ink3)
                                 }
                             }
                         }
                         .swipeActions {
-                            Button(role: .destructive) { app.bookmarks.remove([b.id]) } label: { Label("删除", glyph: .trash) }
+                            Button(role: .destructive) { app.bookmarks.remove([b.id]) } label: { Label(l10n("删除"), glyph: .trash) }
                                 .tint(Color.swipeDestructive)
-                            Button { newTitle = b.title; renaming = b } label: { Label("重命名", glyph: .pencil) }
+                            Button { newTitle = b.title; renaming = b } label: { Label(l10n("重命名"), glyph: .pencil) }
                                 .tint(Color.swipeNeutral)
                         }
                         .contextMenu {
-                            Button { Clipboard.copy(b.text); app.show("已复制链接") } label: { Label("复制链接", glyph: .link) }
-                            Button { newTitle = b.title; renaming = b } label: { Label("重命名", glyph: .pencil) }
-                            Button(role: .destructive) { app.bookmarks.remove([b.id]) } label: { Label("删除", glyph: .trash) }
+                            Button { Clipboard.copy(b.text); app.show(l10n("已复制链接")) } label: { Label(l10n("复制链接"), glyph: .link) }
+                            Button { newTitle = b.title; renaming = b } label: { Label(l10n("重命名"), glyph: .pencil) }
+                            Button(role: .destructive) { app.bookmarks.remove([b.id]) } label: { Label(l10n("删除"), glyph: .trash) }
                         }
                     }
                 }
                 .paperRow()
             }
             .paperList()
-            .navigationTitle("收藏")
+            .navigationTitle(l10n("收藏"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { Button("完成") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { Button(l10n("完成")) { dismiss() } }
             }
-            .alert("重命名", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-                TextField("名称", text: $newTitle)
-                Button("取消", role: .cancel) {}
-                Button("保存") {
+            .alert(l10n("重命名"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField(l10n("名称"), text: $newTitle)
+                Button(l10n("取消"), role: .cancel) {}
+                Button(l10n("保存")) {
                     let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
                     if let r = renaming, !title.isEmpty { app.bookmarks.rename(r.id, title: title) }
                 }

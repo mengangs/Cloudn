@@ -27,7 +27,7 @@ struct PinterestParser: VideoParser {
             let target = try await OverseasHTTP.expandShareLink(link.url, until: Self.pinRx, site: "Pinterest")
             id = Self.pinRx.first(in: target) ?? ""
         }
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法从链接中识别 Pinterest Pin ID") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法从链接中识别 Pinterest Pin ID")) }
 
         var pin = try await fetchAPI(id: id)
         var fallbackImages: [String] = []
@@ -38,7 +38,7 @@ struct PinterestParser: VideoParser {
         }
         if let pin {
             if Self.isExternalEmbed(pin) {
-                throw VideoParseError(.unsupported, "该 Pin 的视频来自外部网站（\(pin["domain"].string)），请到原站解析")
+                throw VideoParseError(.unsupported, coreMessage("该 Pin 的视频来自外部网站（%1$@），请到原站解析", "\(pin["domain"].string)"))
             }
             let items = Self.items(pin)
             if !items.isEmpty { return build(pin: pin, id: id, items: items) }
@@ -47,8 +47,8 @@ struct PinterestParser: VideoParser {
             let items = fallbackImages.map { Item(kind: .image, url: Self.originalImage($0), quality: "原图") }
             return build(pin: pin ?? JSON(nil), id: id, items: items)
         }
-        if pin == nil { throw VideoParseError(.notFound, "Pin 不存在或不可见") }
-        throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频")
+        if pin == nil { throw VideoParseError(.notFound, coreMessage("Pin 不存在或不可见")) }
+        throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频"))
     }
 
     /// PinResource 接口；拿不到数据返回 nil（交给网页兜底），明确 404 直接报错
@@ -61,7 +61,7 @@ struct PinterestParser: VideoParser {
             ("X-Requested-With", "XMLHttpRequest")
         ]
         let r = try await OverseasHTTP.send(.get(url, headers: headers), site: "Pinterest")
-        if r.status == 404 { throw VideoParseError(.notFound, "Pin 不存在或已删除（HTTP 404）") }
+        if r.status == 404 { throw VideoParseError(.notFound, coreMessage("Pin 不存在或已删除（HTTP 404）")) }
         guard r.isSuccess, let json = r.json else { return nil }
         let data = json["resource_response"]["data"]
         return data.isObject ? data : nil
@@ -71,8 +71,8 @@ struct PinterestParser: VideoParser {
         let url = "https://www.pinterest.com/pin/\(id)/"
         let headers: [(String, String)] = [("Accept-Language", "en-US,en;q=0.9"), ("User-Agent", VideoHTTP.uaChrome)]
         let r = try await OverseasHTTP.send(.get(url, headers: headers), site: "Pinterest")
-        if r.status == 404 { throw VideoParseError(.notFound, "Pin 不存在或已删除（HTTP 404）") }
-        guard r.isSuccess else { throw VideoParseError(.unknown, "Pinterest 页面请求失败（HTTP \(r.status)）") }
+        if r.status == 404 { throw VideoParseError(.notFound, coreMessage("Pin 不存在或已删除（HTTP 404）")) }
+        guard r.isSuccess else { throw VideoParseError(.unknown, coreMessage("Pinterest 页面请求失败（HTTP %1$@）", "\(r.status)")) }
         let html = r.text
         return (Self.pinFromPage(html, id: id), OverseasHTTP.metaContent("og:image", in: html))
     }

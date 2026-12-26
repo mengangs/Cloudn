@@ -19,21 +19,21 @@ struct PixivParser: VideoParser {
     }
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
-        let info = try await VideoHTTP.getJSON("https://www.pixiv.net/ajax/illust/\(link.id)", headers: headers(cookie, json: true), what: "Pixiv 作品信息")
+        let info = try await VideoHTTP.getJSON("https://www.pixiv.net/ajax/illust/\(link.id)", headers: headers(cookie, json: true), what: coreText("Pixiv 作品信息"))
         if info["error"].bool { throw Self.mapError(info["message"].string, hasCookie: !cookie.isEmpty) }
         let body = info["body"]
-        guard body.isObject else { throw VideoParseError(.unknown, "Pixiv 作品信息缺少 body") }
+        guard body.isObject else { throw VideoParseError(.unknown, coreMessage("Pixiv 作品信息缺少 body")) }
         // illustType：0 插画 / 1 漫画 / 2 动图
-        if body["illustType"].int == 2 { throw VideoParseError(.unsupported, "Pixiv 动图（ugoira）需要合成 GIF，暂不支持") }
+        if body["illustType"].int == 2 { throw VideoParseError(.unsupported, coreMessage("Pixiv 动图（ugoira）需要合成 GIF，暂不支持")) }
 
         let pages = try await VideoHTTP.getJSON("https://www.pixiv.net/ajax/illust/\(link.id)/pages",
-                                                headers: headers(cookie, json: true), what: "Pixiv 原图列表")["body"].array
+                                                headers: headers(cookie, json: true), what: coreText("Pixiv 原图列表"))["body"].array
         let title = body["title"].string
         let base = FileNames.base(title, fallback: "pixiv_\(link.id)")
         var originals = pages.map { $0["urls"]["original"].string }.filter { !$0.isEmpty }
         // pages 拿不到时至少用作品信息里的首图
         if originals.isEmpty, case let first = body["urls"]["original"].string, !first.isEmpty { originals = [first] }
-        guard !originals.isEmpty else { throw VideoParseError(.notFound, "Pixiv 未返回任何可下载的原图") }
+        guard !originals.isEmpty else { throw VideoParseError(.notFound, coreMessage("Pixiv 未返回任何可下载的原图")) }
 
         let mediaHeaders = headers(cookie, json: false)
         let medias = originals.enumerated().map { i, url in
@@ -48,14 +48,14 @@ struct PixivParser: VideoParser {
     /// 服务端用同一个 error 表达「不存在」「登录失效」「受限作品」，按文案粗分给出可操作的提示
     static func mapError(_ message: String, hasCookie: Bool) -> VideoParseError {
         let lower = message.lowercased()
-        if lower.contains("not found") || message.contains("削除") { return VideoParseError(.notFound, "Pixiv 作品不存在或已删除") }
+        if lower.contains("not found") || message.contains("削除") { return VideoParseError(.notFound, coreMessage("Pixiv 作品不存在或已删除")) }
         if lower.contains("login") || lower.contains("session") {
-            return VideoParseError(.unsupported, "Pixiv 登录已失效，请到「我的」页重新登录 Pixiv")
+            return VideoParseError(.unsupported, coreMessage("Pixiv 登录已失效，请到「我的」页重新登录 Pixiv"))
         }
         if !hasCookie {
-            return VideoParseError(.unsupported, "该作品需要登录后才能解析（多为 R18 或受限作品），请到「我的」页登录 Pixiv")
+            return VideoParseError(.unsupported, coreMessage("该作品需要登录后才能解析（多为 R18 或受限作品），请到「我的」页登录 Pixiv"))
         }
-        return VideoParseError(.blocked, "Pixiv 返回错误：\(message)")
+        return VideoParseError(.blocked, coreMessage("Pixiv 返回错误：%1$@", "\(message)"))
     }
 
     /// 原图扩展名（jpg / png / gif）

@@ -26,7 +26,7 @@ struct ImgurParser: VideoParser {
             kind = detected.kind
             id = detected.id
         }
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法从链接中识别 Imgur 图片或相册 ID") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法从链接中识别 Imgur 图片或相册 ID")) }
         let data: JSON
         switch kind {
         case "album":
@@ -42,7 +42,7 @@ struct ImgurParser: VideoParser {
             data = try await fetch("media", id: id)
         }
         let items = Self.items(data)
-        if items.isEmpty { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        if items.isEmpty { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         return build(data: data, id: id, items: items, link: link)
     }
 
@@ -53,12 +53,12 @@ struct ImgurParser: VideoParser {
         let r = try await OverseasHTTP.send(.get(url, headers: headers), site: "Imgur")
         switch r.status {
         case 200: break
-        case 404: throw VideoParseError(.notFound, "Imgur 内容不存在或已删除（HTTP 404）")
-        case 403: throw VideoParseError(.blocked, "Imgur 拒绝了请求（HTTP 403），所在地区可能无法访问 Imgur")
-        case 429: throw VideoParseError(.blocked, "Imgur 请求过于频繁（HTTP 429），请稍后重试")
-        default: throw VideoParseError(.unknown, "Imgur 接口请求失败（HTTP \(r.status)）")
+        case 404: throw VideoParseError(.notFound, coreMessage("Imgur 内容不存在或已删除（HTTP 404）"))
+        case 403: throw VideoParseError(.blocked, coreMessage("Imgur 拒绝了请求（HTTP 403），所在地区可能无法访问 Imgur"))
+        case 429: throw VideoParseError(.blocked, coreMessage("Imgur 请求过于频繁（HTTP 429），请稍后重试"))
+        default: throw VideoParseError(.unknown, coreMessage("Imgur 接口请求失败（HTTP %1$@）", "\(r.status)"))
         }
-        guard let json = r.json, json.isObject else { throw VideoParseError(.unknown, "Imgur 接口返回的不是合法 JSON") }
+        guard let json = r.json, json.isObject else { throw VideoParseError(.unknown, coreMessage("Imgur 接口返回的不是合法 JSON")) }
         return json
     }
 

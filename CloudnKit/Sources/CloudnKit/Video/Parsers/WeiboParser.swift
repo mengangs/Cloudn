@@ -25,7 +25,7 @@ struct WeiboParser: VideoParser {
         case "status": return try await parseStatusWithFallback(link, id: link.id, cookie: cookie)
         case "tv": return try await parseStatusWithFallback(link, id: Self.mid2id(link.id), cookie: cookie)
         case "fid": return try await parseFid(link, cookie: cookie)
-        default: throw VideoParseError(.unsupported, "不支持的微博链接形态")
+        default: throw VideoParseError(.unsupported, coreMessage("不支持的微博链接形态"))
         }
     }
 
@@ -47,16 +47,16 @@ struct WeiboParser: VideoParser {
         let r = try await VideoHTTP.send(.get(url, headers: headers, followRedirects: false))
         guard r.status == 200 else {
             switch r.status {
-            case 403, 418, 429: throw VideoParseError(.blocked, "微博被风控拦截（HTTP \(r.status)）")
-            case 404, 410: throw VideoParseError(.notFound, "微博内容不存在或已删除")
-            default: throw VideoParseError(.blocked, "微博数据获取失败（HTTP \(r.status)），请稍后重试")
+            case 403, 418, 429: throw VideoParseError(.blocked, coreMessage("微博被风控拦截（HTTP %1$@）", "\(r.status)"))
+            case 404, 410: throw VideoParseError(.notFound, coreMessage("微博内容不存在或已删除"))
+            default: throw VideoParseError(.blocked, coreMessage("微博数据获取失败（HTTP %1$@），请稍后重试", "\(r.status)"))
             }
         }
         guard (r.header("Content-Type") ?? "").contains("json"), let json = r.json else {
-            throw VideoParseError(.blocked, "微博接口返回的不是 JSON，多半被风控拦截")
+            throw VideoParseError(.blocked, coreMessage("微博接口返回的不是 JSON，多半被风控拦截"))
         }
         let data = json["data"]
-        guard data.isObject else { throw VideoParseError(.notFound, "微博内容不存在或已删除") }
+        guard data.isObject else { throw VideoParseError(.notFound, coreMessage("微博内容不存在或已删除")) }
         return build(link, data: data, cookie: cookie, allowRetweet: true)
     }
 
@@ -105,9 +105,9 @@ struct WeiboParser: VideoParser {
         ]
         let url = "https://weibo.com/ajax/statuses/show?id=\(id)&isGetLongText=true"
         let r = try await VideoHTTP.send(.get(url, headers: headers, followRedirects: false))
-        try VideoHTTP.requireSuccess(r, "微博")
+        try VideoHTTP.requireSuccess(r, coreText("微博"))
         guard let data = r.json, data.isObject, !data.string("idstr", "mblogid").isEmpty else {
-            throw VideoParseError(.notFound, "微博内容不存在或已删除")
+            throw VideoParseError(.notFound, coreMessage("微博内容不存在或已删除"))
         }
         var refs = Self.ajaxMedias(data)
         if refs.isEmpty && data["retweeted_status"].isObject { refs = Self.ajaxMedias(data["retweeted_status"]) }
@@ -319,9 +319,9 @@ struct WeiboParser: VideoParser {
         if !cookie.isEmpty { headers.append(("Cookie", cookie)) }
         let form = [("data", #"{"Component_Play_Playinfo":{"oid":"\#(link.id)"}}"#)]
         let r = try await VideoHTTP.send(.postForm("https://h5.video.weibo.com/api/component?page=/show/\(link.id)", form, headers: headers))
-        try VideoHTTP.requireSuccess(r, "微博视频")
+        try VideoHTTP.requireSuccess(r, coreText("微博视频"))
         let data = r.json?["data"]["Component_Play_Playinfo"] ?? JSON(nil)
-        guard data.isObject else { throw VideoParseError(.notFound, "微博视频数据为空（作品可能已删除）") }
+        guard data.isObject else { throw VideoParseError(.notFound, coreMessage("微博视频数据为空（作品可能已删除）")) }
         let title = data["title"].string
         let base = FileNames.base(title, fallback: "weibo_\(link.id)")
         var medias: [VideoMedia] = []

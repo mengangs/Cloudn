@@ -33,7 +33,7 @@ struct TwitterParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let id = link.id.isEmpty ? (Self.tweetID(from: link.url) ?? "") : link.id
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法从链接中识别推文 ID") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法从链接中识别推文 ID")) }
         let loggedIn = Self.hasLoginCookie(cookie)
         var headers = Self.apiHeaders(cookie: cookie)
         if !loggedIn, let guest = try await guestToken() {
@@ -43,17 +43,17 @@ struct TwitterParser: VideoParser {
         switch r.status {
         case 200: break
         case 401, 403:
-            if loggedIn { throw VideoParseError(.unknown, "X 拒绝了请求（HTTP \(r.status)），登录可能已失效，请到「我的」页重新登录 X") }
+            if loggedIn { throw VideoParseError(.unknown, coreMessage("X 拒绝了请求（HTTP %1$@），登录可能已失效，请到「我的」页重新登录 X", "\(r.status)")) }
             throw OverseasHTTP.loginRequired("X")
-        case 404: throw VideoParseError(.notFound, "推文不存在（HTTP 404）")
+        case 404: throw VideoParseError(.notFound, coreMessage("推文不存在（HTTP 404）"))
         case 429:
-            if loggedIn { throw VideoParseError(.blocked, "X 接口请求过于频繁（HTTP 429），请稍后重试") }
-            throw VideoParseError(.blocked, "X 游客接口请求过于频繁（HTTP 429），请稍后重试；到「我的」页登录 X 后可避开游客限额")
-        default: throw VideoParseError(.unknown, "X 接口请求失败（HTTP \(r.status)）")
+            if loggedIn { throw VideoParseError(.blocked, coreMessage("X 接口请求过于频繁（HTTP 429），请稍后重试")) }
+            throw VideoParseError(.blocked, coreMessage("X 游客接口请求过于频繁（HTTP 429），请稍后重试；到「我的」页登录 X 后可避开游客限额"))
+        default: throw VideoParseError(.unknown, coreMessage("X 接口请求失败（HTTP %1$@）", "\(r.status)"))
         }
-        guard let json = r.json else { throw VideoParseError(.unknown, "X 接口返回的不是合法 JSON") }
+        guard let json = r.json else { throw VideoParseError(.unknown, coreMessage("X 接口返回的不是合法 JSON")) }
         let tweet = try Self.parseTweet(json, loggedIn: loggedIn)
-        if tweet.medias.isEmpty { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        if tweet.medias.isEmpty { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         return build(link, id: id, tweet: tweet)
     }
 
@@ -154,9 +154,9 @@ struct TwitterParser: VideoParser {
         let result = json["data"]["tweetResult"]["result"]
         if !result.isObject {
             if let first = json["errors"].array.first {
-                throw VideoParseError(.unknown, "X 接口返回错误：\(first["message"].string)")
+                throw VideoParseError(.unknown, coreMessage("X 接口返回错误：%1$@", "\(first["message"].string)"))
             }
-            throw VideoParseError(.notFound, "帖子或用户不存在")
+            throw VideoParseError(.notFound, coreMessage("帖子或用户不存在"))
         }
         return try parseResult(result, loggedIn: loggedIn, allowQuote: true)
     }
@@ -167,16 +167,16 @@ struct TwitterParser: VideoParser {
         let legacy = node["legacy"]
         if !legacy.isObject {
             if result["__typename"].string == "TweetTombstone" {
-                if loggedIn { throw VideoParseError(.notFound, "该推文不可见（已删除或受限）") }
-                throw OverseasHTTP.loginRequired("X", reason: "该推文开启了限制，匿名用户无法查看")
+                if loggedIn { throw VideoParseError(.notFound, coreMessage("该推文不可见（已删除或受限）")) }
+                throw OverseasHTTP.loginRequired("X", reason: coreText("该推文开启了限制，匿名用户无法查看"))
             }
             switch result["reason"].string {
-            case "Suspended": throw VideoParseError(.notFound, "这个帖子来自一个被冻结的账号")
-            case "BounceDeleted": throw VideoParseError(.notFound, "这个帖子违反了 X 规则，已不可见")
+            case "Suspended": throw VideoParseError(.notFound, coreMessage("这个帖子来自一个被冻结的账号"))
+            case "BounceDeleted": throw VideoParseError(.notFound, coreMessage("这个帖子违反了 X 规则，已不可见"))
             case "Protected":
-                throw VideoParseError(.unknown, "该账号设置了受保护，只有获准的关注者才能查看其帖子")
+                throw VideoParseError(.unknown, coreMessage("该账号设置了受保护，只有获准的关注者才能查看其帖子"))
             default:
-                throw VideoParseError(.unknown, "无法查看这条推文：\(result["reason"].string)")
+                throw VideoParseError(.unknown, coreMessage("无法查看这条推文：%1$@", "\(result["reason"].string)"))
             }
         }
 
@@ -343,7 +343,7 @@ enum OverseasHTTP {
     }
 
     static func unreachable(_ site: String) -> VideoParseError {
-        VideoParseError(.unknown, "所在网络无法访问 \(site)，可在设置里配置网络代理")
+        VideoParseError(.unknown, coreMessage("所在网络无法访问 %1$@，可在设置里配置网络代理", "\(site)"))
     }
 
     /// 支持在「我的」页登录的海外站点（与 OverseasAccount.kinds 的 displayName 对应）
@@ -352,7 +352,7 @@ enum OverseasHTTP {
     static func loginRequired(_ site: String, reason: String = "") -> VideoParseError {
         let prefix = reason.isEmpty ? "" : reason + "。"
         let action = accountSites.contains(site) ? "，请先到「我的」页登录 \(site)" : ""
-        return VideoParseError(.unknown, "\(prefix)该内容需要登录 \(site) 后才能查看\(action)")
+        return VideoParseError(.unknown, coreMessage("%1$@该内容需要登录 %2$@ 后才能查看%3$@", "\(prefix)", "\(site)", "\(action)"))
     }
 
     /// 把响应里的 Set-Cookie 合进 Cookie 串（空值多为删除指令，忽略）

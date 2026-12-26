@@ -155,13 +155,13 @@ struct FacebookParser: VideoParser {
         }
 
         if !meta.interstitial.isEmpty {
-            throw VideoParseError(.notFound, "Facebook 提示：\(meta.interstitial)")
+            throw VideoParseError(.notFound, coreMessage("Facebook 提示：%1$@", "\(meta.interstitial)"))
         }
         if meta.loginWall {
-            throw OverseasHTTP.loginRequired("Facebook", reason: "Facebook 未返回媒体数据")
+            throw OverseasHTTP.loginRequired("Facebook", reason: coreText("Facebook 未返回媒体数据"))
         }
         if let httpError { throw httpError }
-        throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频（也可能需要登录 Facebook 才能查看）")
+        throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频（也可能需要登录 Facebook 才能查看）"))
     }
 
     // MARK: 账号校验
@@ -204,8 +204,8 @@ struct FacebookParser: VideoParser {
 
     private func fetchPage(_ url: String, cookie: String) async throws -> String {
         let r = try await OverseasHTTP.send(.get(url, headers: Self.navigationHeaders(cookie: cookie).sortedPairs), site: "Facebook")
-        if r.status == 404 { throw VideoParseError(.notFound, "Facebook 内容不存在（HTTP 404）") }
-        try VideoHTTP.requireSuccess(r, "Facebook 页面")
+        if r.status == 404 { throw VideoParseError(.notFound, coreMessage("Facebook 内容不存在（HTTP 404）")) }
+        try VideoHTTP.requireSuccess(r, coreText("Facebook 页面"))
         return r.text
     }
 

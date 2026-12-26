@@ -11,13 +11,13 @@ struct AcFunParser: VideoParser {
         var headers = ["User-Agent": VideoHTTP.uaChrome, "Referer": Self.referer]
         if !cookie.isEmpty { headers["Cookie"] = cookie }
         let html = try await VideoHTTP.getText("https://www.acfun.cn/v/ac\(link.id)?quickViewId=videoInfo_new&ajaxpipe=1",
-                                               headers: headers, what: "AcFun 视频")
+                                               headers: headers, what: coreText("AcFun 视频"))
         guard let raw = VideoHTTP.extractInlineJSON(html, key: "window.videoInfo") else {
-            throw VideoParseError(.notFound, "AcFun 页面里没有 videoInfo（可能已删除）")
+            throw VideoParseError(.notFound, coreMessage("AcFun 页面里没有 videoInfo（可能已删除）"))
         }
-        guard let info = Self.decodeVideoInfo(raw) else { throw VideoParseError(.unknown, "AcFun 视频信息解析失败") }
+        guard let info = Self.decodeVideoInfo(raw) else { throw VideoParseError(.unknown, coreMessage("AcFun 视频信息解析失败")) }
         let variants = Self.variants(info)
-        guard !variants.isEmpty else { throw VideoParseError(.unknown, "AcFun 未取到视频流地址") }
+        guard !variants.isEmpty else { throw VideoParseError(.unknown, coreMessage("AcFun 未取到视频流地址")) }
         let title = info["title"].string
         return VideoParseResult(
             platform: platform, title: title, author: info["user"]["name"].string, cover: info["coverUrl"].string,

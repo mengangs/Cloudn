@@ -132,39 +132,39 @@ public struct TorrentInfo: Sendable {
     /// 解析 info 字典；给了 expectedHash 时校验 SHA1 一致（从 peer 拿到的元数据必须校验）
     public static func parse(info raw: Data, expectedHash: [UInt8]? = nil) throws -> TorrentInfo {
         let hash = Array(sha1(raw))
-        if let expectedHash, hash != expectedHash { throw BencodeError(message: "种子信息校验失败") }
+        if let expectedHash, hash != expectedHash { throw BencodeError(message: coreText("种子信息校验失败")) }
         let info = try Bencode.decode(raw)
         guard let pieceLength = info["piece length"]?.int, pieceLength > 0, pieceLength <= 1 << 28 else {
-            throw BencodeError(message: info["meta version"]?.int == 2 ? "暂不支持 BitTorrent v2 专用种子" : "种子缺少分块信息")
+            throw BencodeError(message: info["meta version"]?.int == 2 ? coreText("暂不支持 BitTorrent v2 专用种子") : coreText("种子缺少分块信息"))
         }
         guard let pieces = info["pieces"]?.data, pieces.count % 20 == 0, !pieces.isEmpty else {
-            throw BencodeError(message: "种子缺少分块校验值")
+            throw BencodeError(message: coreText("种子缺少分块校验值"))
         }
         let name = FileNames.sanitize((info["name.utf-8"] ?? info["name"])?.string ?? "")
         var files: [TorrentFile] = []
         var total: Int64 = 0
         if let list = info["files"]?.list {
             for (i, f) in list.enumerated() {
-                guard let length = f["length"]?.int, length >= 0 else { throw BencodeError(message: "种子文件长度无效") }
+                guard let length = f["length"]?.int, length >= 0 else { throw BencodeError(message: coreText("种子文件长度无效")) }
                 let parts = ((f["path.utf-8"] ?? f["path"])?.list ?? []).compactMap(\.string).map(FileNames.sanitize).filter { !$0.isEmpty && $0 != "." && $0 != ".." }
                 let padding = (f["attr"]?.string ?? "").contains("p") || (parts.last ?? "").hasPrefix("_____padding_file_")
                 files.append(TorrentFile(id: i, path: parts.isEmpty ? ["file\(i)"] : parts, length: length, offset: total, isPadding: padding))
                 total += length
             }
         } else {
-            guard let length = info["length"]?.int, length >= 0 else { throw BencodeError(message: "种子缺少文件长度") }
+            guard let length = info["length"]?.int, length >= 0 else { throw BencodeError(message: coreText("种子缺少文件长度")) }
             files = [TorrentFile(id: 0, path: [name.isEmpty ? "download" : name], length: length, offset: 0, isPadding: false)]
             total = length
         }
         let hashes = stride(from: 0, to: pieces.count, by: 20).map { pieces.subdata(in: pieces.startIndex + $0 ..< pieces.startIndex + $0 + 20) }
-        guard Int64(hashes.count) == (total + pieceLength - 1) / pieceLength else { throw BencodeError(message: "种子分块数量与大小不符") }
+        guard Int64(hashes.count) == (total + pieceLength - 1) / pieceLength else { throw BencodeError(message: coreText("种子分块数量与大小不符")) }
         return TorrentInfo(infoHash: hash, name: name.isEmpty ? Crypto.hex(hash) : name, pieceLength: pieceLength, pieceHashes: hashes,
                            files: files, isSingleFile: info["files"] == nil, totalLength: total, rawInfo: raw)
     }
 
     /// 解析 .torrent 文件：返回元数据与里面列出的 tracker
     public static func parse(torrentFile data: Data) throws -> (info: TorrentInfo, trackers: [String]) {
-        guard let raw = try Bencode.rawValue(forKey: "info", in: data) else { throw BencodeError(message: "不是有效的种子文件") }
+        guard let raw = try Bencode.rawValue(forKey: "info", in: data) else { throw BencodeError(message: coreText("不是有效的种子文件")) }
         let root = try Bencode.decode(data)
         var trackers: [String] = []
         for tier in root["announce-list"]?.list ?? [] {

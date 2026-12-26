@@ -70,8 +70,8 @@ public enum HTTPError: Error, LocalizedError, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidURL(let u): return "无效的地址：\(u)"
-        case .network(let m): return "网络请求失败：\(m)"
+        case .invalidURL(let u): return coreText("无效的地址：%1$@", "\(u)")
+        case .network(let m): return coreText("网络请求失败：%1$@", "\(m)")
         }
     }
 
@@ -80,14 +80,14 @@ public enum HTTPError: Error, LocalizedError, Sendable {
         let ns = error as NSError
         guard ns.domain == NSURLErrorDomain else { return .network(error.localizedDescription) }
         switch ns.code {
-        case NSURLErrorTimedOut: return .network("请求超时")
-        case NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed: return .network("网络未连接")
-        case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed: return .network("找不到服务器")
-        case NSURLErrorCannotConnectToHost: return .network("无法连接服务器")
-        case NSURLErrorNetworkConnectionLost: return .network("连接中断")
+        case NSURLErrorTimedOut: return .network(coreText("请求超时"))
+        case NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed: return .network(coreText("网络未连接"))
+        case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed: return .network(coreText("找不到服务器"))
+        case NSURLErrorCannotConnectToHost: return .network(coreText("无法连接服务器"))
+        case NSURLErrorNetworkConnectionLost: return .network(coreText("连接中断"))
         case NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted, NSURLErrorServerCertificateHasBadDate,
              NSURLErrorServerCertificateNotYetValid, NSURLErrorServerCertificateHasUnknownRoot:
-            return .network("安全连接失败")
+            return .network(coreText("安全连接失败"))
         default: return .network(error.localizedDescription)
         }
     }
@@ -143,7 +143,7 @@ public final class HTTPClient: @unchecked Sendable {
                         return
                     }
                     guard let http = response as? HTTPURLResponse else {
-                        cont.resume(throwing: HTTPError.network("无响应"))
+                        cont.resume(throwing: HTTPError.network(coreText("无响应")))
                         return
                     }
                     cont.resume(returning: HTTPClient.makeResponse(http, data: data ?? Data(), fallbackURL: url))

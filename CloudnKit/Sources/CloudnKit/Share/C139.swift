@@ -63,7 +63,7 @@ public final class C139Resolver: ShareResolver, @unchecked Sendable {
     public func downloadLink(_ session: ShareSession, file: ShareFile) async throws -> DownloadLink {
         guard let cookie = await credentials.cookie(for: .c139), Self.isValidCookie(cookie),
               let account = Self.account(in: cookie) else {
-            throw CloudnError("139 网盘需要登录后才能下载，请到「我的」页登录 139 网盘")
+            throw CloudnError(coreMessage("139 网盘需要登录后才能下载，请到「我的」页登录 139 网盘"))
         }
         let body = OrderedJSON.object([("dlFromOutLinkReqV3", .object([
             ("account", .string(account)), ("linkID", .string(session.shareId)),
@@ -71,9 +71,9 @@ public final class C139Resolver: ShareResolver, @unchecked Sendable {
             ("commonAccountInfo", .object([("account", .string(account)), ("accountType", .int(1))]))
         ]))])
         let json = try await post(url("dlFromOutLinkV3"), body, authorization: Self.authorization(in: cookie), signed: true)
-        guard Self.ok(json) else { throw CloudnError(Self.message(json, fallback: "获取下载链接失败")) }
+        guard Self.ok(json) else { throw CloudnError(Self.message(json, fallback: coreText("获取下载链接失败"))) }
         let link = json["data"]["redrUrl"].string
-        guard !link.isEmpty else { throw CloudnError("139 网盘未返回下载链接") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("139 网盘未返回下载链接")) }
         return DownloadLink(fileName: file.name, url: link, size: file.size, headers: ["User-Agent": Self.shareUA])
     }
 
@@ -88,8 +88,8 @@ public final class C139Resolver: ShareResolver, @unchecked Sendable {
         ]))])
         let json = try await post(url("getOutLinkInfoV6"), body)
         guard Self.ok(json) else {
-            if json["resultCode"].string == "9188" { throw CloudnError("提取码错误，请检查后重新解析", code: 9188) }
-            throw CloudnError(Self.message(json, fallback: "获取文件列表失败"))
+            if json["resultCode"].string == "9188" { throw CloudnError(coreMessage("提取码错误，请检查后重新解析"), code: 9188) }
+            throw CloudnError(Self.message(json, fallback: coreText("获取文件列表失败")))
         }
         return Self.parseList(json["data"], parent: dirId)
     }
@@ -135,7 +135,7 @@ public final class C139Resolver: ShareResolver, @unchecked Sendable {
         let r = try await client.send(HTTPRequest(url: url, method: "POST", headers: headers, body: Data(Self.encrypt(plain).utf8)))
         // 响应应为加密 base64；网关透传明文时兜底
         if let decrypted = Self.decrypt(r.text), let json = JSON(text: decrypted), json.isObject { return json }
-        guard let json = r.json, json.isObject else { throw CloudnError("139 网盘响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("139 网盘响应解析失败（HTTP %1$@）", "\(r.status)")) }
         return json
     }
 
@@ -219,7 +219,7 @@ extension C139Resolver: ShareSaver {
     /// 个人网盘接口（明文 JSON）：需要网页版登录给的 authorization
     public func listFolders(_ parentId: String) async throws -> [ShareFile] {
         guard let cookie = await credentials.cookie(for: .c139), let authorization = Self.authorization(in: cookie) else {
-            throw CloudnError("请先到「我的」页用网页登录 139 网盘（需要 authorization）")
+            throw CloudnError(coreMessage("请先到「我的」页用网页登录 139 网盘（需要 authorization）"))
         }
         var all: [ShareFile] = []
         var cursor: OrderedJSON = .null
@@ -228,10 +228,10 @@ extension C139Resolver: ShareSaver {
             let headers = Self.personalHeaders(authorization: authorization) + [("mcloud-sign", Self.signHeader(body.text))]
             let r = try await client.send(HTTPRequest(url: personalBase + "/hcy/file/list", method: "POST", headers: headers,
                                                       body: Data(body.text.utf8)))
-            guard let json = r.json, json.isObject else { throw CloudnError("139 网盘响应解析失败（HTTP \(r.status)）") }
+            guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("139 网盘响应解析失败（HTTP %1$@）", "\(r.status)")) }
             let code = json["code"].string
             guard (!json.has("success") || json["success"].bool) && (code == "0000" || code == "0") else {
-                throw CloudnError(json["message"].string.nilIfBlank ?? "获取文件夹失败（\(code)）")
+                throw CloudnError(json["message"].string.nilIfBlank ?? coreText("获取文件夹失败（%1$@）", "\(code)"))
             }
             all += json["data"]["items"].array.map {
                 ShareFile(fid: $0["fileId"].string, name: $0["name"].string, size: 0, isDirectory: true, parentId: parentId,
@@ -253,9 +253,9 @@ extension C139Resolver: ShareSaver {
         let task = Self.transferTaskBody(account: account, linkID: session.shareId, files: files, target: folderId)
         let created = try await post("\(shareBase)/yun-share/richlifeApp/devapp/IBatchOprTask/createOuterLinkBatchOprTask", task,
                                      authorization: authorization, signed: true)
-        guard Self.ok(created) else { throw CloudnError(Self.message(created, fallback: "创建转存任务失败")) }
+        guard Self.ok(created) else { throw CloudnError(Self.message(created, fallback: coreText("创建转存任务失败"))) }
         let taskID = created["data"]["taskID"].string
-        guard !taskID.isEmpty else { throw CloudnError("139 网盘未返回转存任务") }
+        guard !taskID.isEmpty else { throw CloudnError(coreMessage("139 网盘未返回转存任务")) }
         let query = OrderedJSON.object([("queryBatchOprTaskDetailReq", .object([
             ("taskID", .string(taskID)), ("msisdn", .string(account)),
             ("commonAccountInfo", .object([("account", .string(account)), ("accountType", .int(1))]))
@@ -264,11 +264,11 @@ extension C139Resolver: ShareSaver {
             try await Task.sleep(nanoseconds: 800_000_000)
             guard let json = try? await post("\(shareBase)/yun-share/richlifeApp/devapp/IBatchOprTask/queryBatchOprTaskDetail", query,
                                              authorization: authorization, signed: true) else { continue }
-            guard Self.ok(json) else { throw CloudnError(Self.message(json, fallback: "查询转存结果失败")) }
+            guard Self.ok(json) else { throw CloudnError(Self.message(json, fallback: coreText("查询转存结果失败"))) }
             let progress = json["data"]["batchOprTask"]
             if progress["progress"].int >= 100 && progress["taskStatus"].int == 2 { return }
         }
-        throw CloudnError("转存仍在进行，请稍后到 139 网盘里查看")
+        throw CloudnError(coreMessage("转存仍在进行，请稍后到 139 网盘里查看"))
     }
 
     /// 文件放 contentInfoList（"/<coID>"），文件夹放 catalogInfoList；字段顺序参与签名，保持与官方一致
@@ -332,7 +332,7 @@ extension C139Resolver: DriveManager {
         var last = ""
         for _ in 0..<200 {
             let json = try await personalPost(personalBase + "/hcy/file/list", Self.driveListBody(parentId: parent, cursor: cursor),
-                                              authorization: authorization, fallback: "获取文件列表失败")
+                                              authorization: authorization, fallback: coreText("获取文件列表失败"))
             all += Self.parseDriveList(json["data"], parent: parent).filter { !$0.fid.isEmpty && seen.insert($0.fid).inserted }
             let next = json["data"]["nextPageCursor"].string
             if next.isEmpty || next == "null" || next == last { break }
@@ -346,9 +346,9 @@ extension C139Resolver: DriveManager {
     public func driveDownloadLink(_ file: ShareFile) async throws -> DownloadLink {
         let authorization = try await driveAuth().authorization
         let json = try await personalPost(personalBase + "/hcy/file/getDownloadUrl", .object([("fileId", .string(file.fid))]),
-                                          authorization: authorization, fallback: "获取下载链接失败")
+                                          authorization: authorization, fallback: coreText("获取下载链接失败"))
         let link = json["data"]["url"].string
-        guard !link.isEmpty else { throw CloudnError("139 网盘未返回下载链接") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("139 网盘未返回下载链接")) }
         let size = file.size > 0 ? file.size : json["data"]["size"].int64
         return DownloadLink(fileName: file.name.nilIfBlank ?? json["data"]["name"].string, url: link, size: size,
                             headers: ["User-Agent": Self.pcUA, "Referer": "https://yun.139.com/"])
@@ -358,13 +358,13 @@ extension C139Resolver: DriveManager {
     public func createFolder(_ name: String, in parentId: String) async throws {
         let authorization = try await driveAuth().authorization
         _ = try await personalPost(personalBase + "/hcy/file/create", Self.createFolderBody(name: name, parentId: parentId.nilIfBlank ?? "/"),
-                                   authorization: authorization, fallback: "新建文件夹失败")
+                                   authorization: authorization, fallback: coreText("新建文件夹失败"))
     }
 
     public func rename(_ file: ShareFile, to name: String) async throws {
         let authorization = try await driveAuth().authorization
         let body = OrderedJSON.object([("fileId", .string(file.fid)), ("name", .string(name)), ("description", .string(""))])
-        _ = try await personalPost(personalBase + "/hcy/file/update", body, authorization: authorization, fallback: "重命名失败")
+        _ = try await personalPost(personalBase + "/hcy/file/update", body, authorization: authorization, fallback: coreText("重命名失败"))
     }
 
     /// POST /hcy/file/batchMove → 异步任务轮询
@@ -372,7 +372,7 @@ extension C139Resolver: DriveManager {
         guard !files.isEmpty else { return }
         let authorization = try await driveAuth().authorization
         let body = OrderedJSON.object([("fileIds", .array(files.map { OrderedJSON.string($0.fid) })), ("toParentFileId", .string(folderId.nilIfBlank ?? "/"))])
-        let json = try await personalPost(personalBase + "/hcy/file/batchMove", body, authorization: authorization, fallback: "移动失败")
+        let json = try await personalPost(personalBase + "/hcy/file/batchMove", body, authorization: authorization, fallback: coreText("移动失败"))
         try await waitTask(json["data"]["taskId"].string, authorization: authorization)
     }
 
@@ -381,20 +381,20 @@ extension C139Resolver: DriveManager {
         guard !files.isEmpty else { return }
         let authorization = try await driveAuth().authorization
         let body = OrderedJSON.object([("fileIds", .array(files.map { OrderedJSON.string($0.fid) }))])
-        let json = try await personalPost(personalBase + "/hcy/recyclebin/batchTrash", body, authorization: authorization, fallback: "删除失败")
+        let json = try await personalPost(personalBase + "/hcy/recyclebin/batchTrash", body, authorization: authorization, fallback: coreText("删除失败"))
         try await waitTask(json["data"]["taskId"].string, authorization: authorization)
     }
 
     /// orchestration getOutLink：需 Cookie + mcloud-skey；提取码由服务端生成
     public func createShare(_ files: [ShareFile], expiry: ShareExpiry) async throws -> DriveShareLink {
-        guard !files.isEmpty else { throw CloudnError("请选择要分享的文件") }
+        guard !files.isEmpty else { throw CloudnError(coreMessage("请选择要分享的文件")) }
         try expiry.require(in: shareExpiryOptions)
         let (cookie, authorization) = try await driveAuth()
         guard let account = Self.account(in: cookie) else { throw SharePlatform.c139.loginRequired }
         let name = files.count == 1 ? files[0].name : "分享 \(files.count) 个文件"
         let body = Self.outLinkBody(account: account, files: files, name: name, days: expiry.isForever ? nil : expiry.days)
-        let json = try await personalPost(Self.outLinkURL, body, authorization: authorization, cookie: cookie, skey: true, fallback: "创建分享失败")
-        guard let link = Self.parseOutLink(json["data"]) else { throw CloudnError("创建分享失败：未返回链接") }
+        let json = try await personalPost(Self.outLinkURL, body, authorization: authorization, cookie: cookie, skey: true, fallback: coreText("创建分享失败"))
+        guard let link = Self.parseOutLink(json["data"]) else { throw CloudnError(coreMessage("创建分享失败：未返回链接")) }
         return link
     }
 
@@ -407,7 +407,7 @@ extension C139Resolver: DriveManager {
             ("commonAccountInfo", .object([("account", .string(account)), ("accountType", .int(1))]))
         ])
         guard let json = try? await personalPost(Self.quotaURL, body, authorization: authorization, cookie: cookie, skey: true,
-                                                 fallback: "获取空间详情失败") else { return nil }
+                                                 fallback: coreText("获取空间详情失败")) else { return nil }
         return Self.parseQuota(json["data"])
     }
 
@@ -433,7 +433,7 @@ extension C139Resolver: DriveManager {
             if skey, let value = CookieUtil.value(of: "skey", in: cookie)?.nilIfBlank { headers.append(("mcloud-skey", value)) }
         }
         let r = try await client.send(HTTPRequest(url: url, method: "POST", headers: headers, body: Data(plain.utf8)))
-        guard let json = r.json, json.isObject else { throw CloudnError("139 网盘响应解析失败（HTTP \(r.status)）") }
+        guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("139 网盘响应解析失败（HTTP %1$@）", "\(r.status)")) }
         try Self.checkPersonal(json, fallback: fallback)
         return json
     }
@@ -444,11 +444,11 @@ extension C139Resolver: DriveManager {
         try await Task.sleep(nanoseconds: 500_000_000)
         for _ in 0..<30 {
             let json = try await personalPost(personalBase + "/hcy/task/get", .object([("taskId", .string(taskId))]),
-                                              authorization: authorization, fallback: "查询任务失败")
+                                              authorization: authorization, fallback: coreText("查询任务失败"))
             if try Self.taskFinished(json["data"]) { return }
             try await Task.sleep(nanoseconds: 800_000_000)
         }
-        throw CloudnError("139 网盘任务超时，请稍后刷新查看")
+        throw CloudnError(coreMessage("139 网盘任务超时，请稍后刷新查看"))
     }
 
     static func checkPersonal(_ json: JSON, fallback: String) throws {
@@ -462,7 +462,7 @@ extension C139Resolver: DriveManager {
         let info = data["taskInfo"]
         if info["status"].string == "Succeed" || info["progress"].int >= 100 { return true }
         if let failed = data["batchFileResults"].array.first(where: { !$0["errCode"].string.isEmpty && $0["errCode"].string != "0000" }) {
-            throw CloudnError("139 网盘任务失败（\(failed["errCode"].string)）")
+            throw CloudnError(coreMessage("139 网盘任务失败（%1$@）", "\(failed["errCode"].string)"))
         }
         return false
     }
@@ -545,7 +545,7 @@ extension C139Resolver: DriveUploader {
         let created = try await personalPost(personalBase + "/hcy/file/create",
                                              Self.uploadCreateBody(name: name, size: size, hash: hash, parentId: folderId,
                                                                    parts: Array(infos.prefix(100))),
-                                             authorization: authorization, fallback: "上传失败")
+                                             authorization: authorization, fallback: coreText("上传失败"))
         let data = created["data"]
         var urls = Self.parseUploadURLs(data["partInfos"])
         if data["exist"].bool || data["rapidUpload"].bool || urls.isEmpty { progress(.finishing, 1); return }
@@ -559,10 +559,10 @@ extension C139Resolver: DriveUploader {
                 let more = try await personalPost(personalBase + "/hcy/file/getUploadUrl",
                                                   Self.uploadURLBody(fileId: fileId, uploadId: uploadId, parts: batch,
                                                                      account: Self.account(in: cookie) ?? ""),
-                                                  authorization: authorization, fallback: "获取上传地址失败")
+                                                  authorization: authorization, fallback: coreText("获取上传地址失败"))
                 urls.merge(Self.parseUploadURLs(more["data"]["partInfos"])) { $1 }
             }
-            guard let url = urls[n] else { throw CloudnError("139 网盘未返回第 \(n) 片的上传地址") }
+            guard let url = urls[n] else { throw CloudnError(coreMessage("139 网盘未返回第 %1$@ 片的上传地址", "\(n)")) }
             let base = sent
             var attempt = 0
             while true {
@@ -574,7 +574,7 @@ extension C139Resolver: DriveUploader {
                 }
                 if r.isSuccess { break }
                 attempt += 1
-                guard attempt < 3 else { throw CloudnError("139 网盘分片上传失败（HTTP \(r.status)）") }
+                guard attempt < 3 else { throw CloudnError(coreMessage("139 网盘分片上传失败（HTTP %1$@）", "\(r.status)")) }
             }
             sent += part.length
         }
@@ -582,7 +582,7 @@ extension C139Resolver: DriveUploader {
         _ = try await personalPost(personalBase + "/hcy/file/complete",
                                    .object([("contentHash", .string(hash)), ("contentHashAlgorithm", .string("SHA256")),
                                             ("fileId", .string(fileId)), ("uploadId", .string(uploadId))]),
-                                   authorization: authorization, fallback: "上传完成确认失败")
+                                   authorization: authorization, fallback: coreText("上传完成确认失败"))
         progress(.finishing, 1)
     }
 

@@ -43,16 +43,16 @@ struct MediumParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let id = link.id.isEmpty ? (Self.postID(from: link.url) ?? "") : link.id
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "不支持的 Medium 链接") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("不支持的 Medium 链接")) }
 
         var json = try await request(id: id, query: Self.query)
         if Self.hasErrors(json) { json = try await request(id: id, query: Self.minimalQuery) }
         let post = try Self.parsePost(json)
         guard !post.images.isEmpty else {
             if post.isLocked {
-                throw VideoParseError(.unsupported, "这是 Medium 会员专享文章，公开部分没有可下载的图片")
+                throw VideoParseError(.unsupported, coreMessage("这是 Medium 会员专享文章，公开部分没有可下载的图片"))
             }
-            throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频")
+            throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频"))
         }
 
         let base = FileNames.base(post.title, fallback: "medium_\(id)")
@@ -63,7 +63,7 @@ struct MediumParser: VideoParser {
             medias.append(VideoMedia(url: url, kind: .image, fileName: "\(name).\(DomesticHTML.imageExtension(url))",
                                      headers: mediaHeaders, quality: "原图"))
         }
-        let notice = post.isLocked ? "这是会员专享文章，只取到了公开部分的图片" : ""
+        let notice = post.isLocked ? coreText("这是会员专享文章，只取到了公开部分的图片") : ""
         return VideoParseResult(platform: platform, title: post.title, author: post.author, avatar: post.avatar,
                                 cover: post.images.first ?? "", text: post.text, timestamp: post.timestamp,
                                 url: Self.canonicalURL(link.url), medias: medias, notice: notice)
@@ -79,10 +79,10 @@ struct MediumParser: VideoParser {
         let r = try await OverseasHTTP.send(.postJSON(Self.graphqlURL, [operation], headers: headers), site: "Medium")
         switch r.status {
         case 200..<300: break
-        case 403, 429: throw VideoParseError(.blocked, "Medium 拒绝了请求（HTTP \(r.status)），请稍后重试")
-        default: throw VideoParseError(.unknown, "Medium 接口请求失败（HTTP \(r.status)）")
+        case 403, 429: throw VideoParseError(.blocked, coreMessage("Medium 拒绝了请求（HTTP %1$@），请稍后重试", "\(r.status)"))
+        default: throw VideoParseError(.unknown, coreMessage("Medium 接口请求失败（HTTP %1$@）", "\(r.status)"))
         }
-        guard let json = r.json else { throw VideoParseError(.unknown, "Medium 接口返回的不是合法 JSON") }
+        guard let json = r.json else { throw VideoParseError(.unknown, coreMessage("Medium 接口返回的不是合法 JSON")) }
         return json
     }
 
@@ -108,10 +108,10 @@ struct MediumParser: VideoParser {
     static func parsePost(_ json: JSON) throws -> Post {
         let result = json.isArray ? json[0] : json
         if let message = result["errors"][0]["message"].string.nilIfBlank {
-            throw VideoParseError(.unknown, "Medium 解析失败：\(message)")
+            throw VideoParseError(.unknown, coreMessage("Medium 解析失败：%1$@", "\(message)"))
         }
         let node = result["data"]["post"]
-        guard node.isObject else { throw VideoParseError(.notFound, "Medium 内容不存在或已删除") }
+        guard node.isObject else { throw VideoParseError(.notFound, coreMessage("Medium 内容不存在或已删除")) }
 
         var post = Post()
         post.title = node["title"].string

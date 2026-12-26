@@ -18,11 +18,11 @@ struct XinpianchangParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let id = link.id
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法识别新片场链接") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法识别新片场链接")) }
         let pageURL = "https://www.xinpianchang.com/\(id)"
-        let html = try await VideoHTTP.getText(pageURL, headers: pageHeaders, what: "新片场作品页")
+        let html = try await VideoHTTP.getText(pageURL, headers: pageHeaders, what: coreText("新片场作品页"))
         guard let detail = Self.detail(fromHTML: html) else {
-            throw VideoParseError(.notFound, "新片场页面里没有作品数据（作品可能已删除或设为私密）")
+            throw VideoParseError(.notFound, coreMessage("新片场页面里没有作品数据（作品可能已删除或设为私密）"))
         }
         let video = detail["video"]
         var resource = JSON(nil)
@@ -30,14 +30,14 @@ struct XinpianchangParser: VideoParser {
         let vid = video["vid"].string
         if !vid.isEmpty {
             let api = "https://mod-api.xinpianchang.com/mod/api/v2/media/\(vid)?appKey=\(video["appKey"].string.urlQueryEncoded)"
-            if let payload = try? await VideoHTTP.getJSON(api, headers: pageHeaders, what: "新片场视频") {
+            if let payload = try? await VideoHTTP.getJSON(api, headers: pageHeaders, what: coreText("新片场视频")) {
                 data = payload["data"]
                 resource = data["resource"]
             }
         }
         var variants = Self.variants(resource)
         if variants.isEmpty { variants = Self.variants(video["content"]) }
-        guard !variants.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        guard !variants.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
 
         let title = detail["title"].string.nilIfBlank ?? data["title"].string
         let base = FileNames.base(title, fallback: "xinpianchang_\(id)")

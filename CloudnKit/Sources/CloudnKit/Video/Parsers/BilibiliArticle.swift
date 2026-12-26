@@ -53,7 +53,7 @@ extension BilibiliParser {
     static func fetchOpusArticle(id: String, headers: [String: String]) async -> BiliOpusArticle? {
         let params = ["id": id, "timezone_offset": "-480", "features": opusFeatures]
         let query = await signedQuery(params, headers: headers)
-        guard let json = try? await VideoHTTP.getJSON("\(opusDetailURL)?\(query)", headers: headers, what: "B站图文详情"),
+        guard let json = try? await VideoHTTP.getJSON("\(opusDetailURL)?\(query)", headers: headers, what: coreText("B站图文详情")),
               json["code"].int == 0 else { return nil }
         let article = opusArticle(json["data"]["item"])
         return article.isEmpty ? nil : article
@@ -63,7 +63,7 @@ extension BilibiliParser {
     static func fetchCVArticle(cvid: String, headers: [String: String]) async throws -> BiliOpusArticle {
         let params = ["id": cvid, "gaia_source": "main_web", "web_location": "333.976"]
         let query = await signedQuery(params, headers: headers)
-        let json = try await VideoHTTP.getJSON("\(articleViewURL)?\(query)", headers: headers, what: "B站专栏")
+        let json = try await VideoHTTP.getJSON("\(articleViewURL)?\(query)", headers: headers, what: coreText("B站专栏"))
         guard json["code"].int == 0, json["data"].isObject else {
             throw articleError(code: json["code"].int, message: json["message"].string)
         }
@@ -79,16 +79,16 @@ extension BilibiliParser {
 
     static func articleError(code: Int, message: String) -> VideoParseError {
         switch code {
-        case -352: return VideoParseError(.blocked, "B站专栏接口触发风控（-352），请稍后重试")
-        case -404, 404: return VideoParseError(.notFound, "B站专栏不存在或已删除")
-        default: return VideoParseError(.unknown, "B站专栏接口返回 code=\(code) \(message)")
+        case -352: return VideoParseError(.blocked, coreMessage("B站专栏接口触发风控（-352），请稍后重试"))
+        case -404, 404: return VideoParseError(.notFound, coreMessage("B站专栏不存在或已删除"))
+        default: return VideoParseError(.unknown, coreMessage("B站专栏接口返回 code=%1$@ %2$@", "\(code)", "\(message)"))
         }
     }
 
     /// bilibili.com/read/cvNNN（及 read/mobile?id=、read/native?id=）
     func parseArticle(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let cvid = link.id.isEmpty ? (Rx(#"cv(\d+)"#, ignoreCase: true).first(in: link.url) ?? "") : link.id
-        guard !cvid.isEmpty else { throw VideoParseError(.unsupported, "没有识别出B站专栏 ID") }
+        guard !cvid.isEmpty else { throw VideoParseError(.unsupported, coreMessage("没有识别出B站专栏 ID")) }
         let headers = await Self.fingerprintedHeaders(cookie, referer: "https://www.bilibili.com/read/cv\(cvid)")
         let article: BiliOpusArticle
         do {
@@ -105,7 +105,7 @@ extension BilibiliParser {
     }
 
     static func articleResult(_ article: BiliOpusArticle, id: String, url: String, cookie: String) throws -> VideoParseResult {
-        guard !article.pics.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        guard !article.pics.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         let title = article.title.isEmpty ? String(article.text.prefix(40)) : article.title
         let base = FileNames.base(title, fallback: "bilibili_\(id)")
         let medias = dynamicMedias(article.pics, base: base, headers: headers(cookie))

@@ -18,7 +18,7 @@ struct BilibiliParser: VideoParser {
     }
 
     static func nickname(cookie: String) async -> String? {
-        guard !cookie.isEmpty, let json = try? await VideoHTTP.getJSON(navURL, headers: headers(cookie), what: "B站登录态校验"),
+        guard !cookie.isEmpty, let json = try? await VideoHTTP.getJSON(navURL, headers: headers(cookie), what: coreText("B站登录态校验")),
               json["data"]["isLogin"].bool else { return nil }
         let name = json["data"]["uname"].string
         return name.isEmpty ? "B站用户" : name
@@ -41,9 +41,9 @@ struct BilibiliParser: VideoParser {
         }
         let requestCookie = cookie
         let query = link.id.lowercased().hasPrefix("bv") ? "bvid=\(link.id)" : "aid=\(link.id.dropFirst(2))"
-        let view = try await VideoHTTP.getJSON("\(Self.viewURL)?\(query)", headers: Self.headers(requestCookie), what: "B站视频信息")
+        let view = try await VideoHTTP.getJSON("\(Self.viewURL)?\(query)", headers: Self.headers(requestCookie), what: coreText("B站视频信息"))
         guard view["code"].int == 0 else {
-            throw VideoParseError(.notFound, "B站视频信息接口返回 code=\(view["code"].int) \(view["message"].string)")
+            throw VideoParseError(.notFound, coreMessage("B站视频信息接口返回 code=%1$@ %2$@", "\(view["code"].int)", "\(view["message"].string)"))
         }
         let data = view["data"]
         let bvid = data["bvid"].string
@@ -53,7 +53,7 @@ struct BilibiliParser: VideoParser {
         let pages = data["pages"].array
         let page = pageIndex < pages.count ? pages[pageIndex] : pages.first ?? JSON(nil)
         let cid = page["cid"].int64 > 0 ? page["cid"].int64 : data["cid"].int64
-        guard !bvid.isEmpty, cid > 0 else { throw VideoParseError(.unknown, "B站视频信息缺少 bvid/cid") }
+        guard !bvid.isEmpty, cid > 0 else { throw VideoParseError(.unknown, coreMessage("B站视频信息缺少 bvid/cid")) }
 
         var title = data["title"].string
         if pages.count > 1 { title += " P\(pageIndex + 1) \(page["part"].string)" }
@@ -76,11 +76,11 @@ struct BilibiliParser: VideoParser {
         if medias.isEmpty {
             let play = try await VideoHTTP.getJSON(
                 "\(Self.playURL)?bvid=\(bvid)&cid=\(cid)&qn=80&fnval=1&fnver=0&fourk=1&platform=html5&high_quality=1",
-                headers: Self.headers(requestCookie), what: "B站取直链")
+                headers: Self.headers(requestCookie), what: coreText("B站取直链"))
             let first = play["data"]["durl"][0]
             let url = first["url"].string
             guard !url.isEmpty else {
-                throw VideoParseError(.unsupported, "B站未返回可下载的视频流（可能是番剧/付费内容）")
+                throw VideoParseError(.unsupported, coreMessage("B站未返回可下载的视频流（可能是番剧/付费内容）"))
             }
             media = VideoMedia(url: url, kind: .video, fileName: "\(base).mp4", size: first["size"].int64 > 0 ? first["size"].int64 : -1,
                                headers: Self.headers(requestCookie), quality: Self.qualityLabel(play["data"]["quality"].int))
@@ -105,7 +105,7 @@ struct BilibiliParser: VideoParser {
     /// fnval=4048 一次要齐 HDR / 4K / 杜比视界 / 8K / AV1 各档；qn=127 表示要最高档
     private func dashChoices(bvid: String, cid: Int64, cookie: String) async throws -> [DashChoice] {
         let json = try await VideoHTTP.getJSON("\(Self.playURL)?bvid=\(bvid)&cid=\(cid)&qn=127&fnval=4048&fnver=0&fourk=1",
-                                               headers: Self.headers(cookie), what: "B站取 DASH 直链")
+                                               headers: Self.headers(cookie), what: coreText("B站取 DASH 直链"))
         return Self.dashChoices(json["data"]["dash"])
     }
 
@@ -177,7 +177,7 @@ extension BilibiliParser {
 
     /// 匿名指纹 buvid3 / buvid4：旧值失效会触发 -352 风控，每次现取
     static func buvid() async -> (b3: String, b4: String)? {
-        guard let json = try? await VideoHTTP.getJSON(spiURL, headers: ["User-Agent": VideoHTTP.uaChrome], what: "B站指纹") else { return nil }
+        guard let json = try? await VideoHTTP.getJSON(spiURL, headers: ["User-Agent": VideoHTTP.uaChrome], what: coreText("B站指纹")) else { return nil }
         let b3 = json["data"]["b_3"].string
         let b4 = json["data"]["b_4"].string
         guard !b3.isEmpty else { return nil }
@@ -186,13 +186,13 @@ extension BilibiliParser {
 
     func parseDynamic(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let id = link.id.isEmpty ? (Rx(#"(\d{16,20})"#).first(in: link.url) ?? "") : link.id
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "没有识别出B站动态 ID") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("没有识别出B站动态 ID")) }
         let headers = await Self.fingerprintedHeaders(cookie, referer: "https://t.bilibili.com/\(id)")
         let url = "https://t.bilibili.com/\(id)"
         let json: JSON
         do {
             json = try await VideoHTTP.getJSON("\(Self.dynamicURL)?timezone_offset=-480&id=\(id)&features=itemOpusStyle",
-                                               headers: headers, what: "B站动态")
+                                               headers: headers, what: coreText("B站动态"))
         } catch {
             // 动态接口不通时直接取 opus 详情（专栏 / 图文都能拿到）
             if let full = await Self.fetchOpusArticle(id: id, headers: headers) {
@@ -266,10 +266,10 @@ extension BilibiliParser {
 
     static func dynamicError(code: Int, message: String) -> VideoParseError {
         switch code {
-        case -352: return VideoParseError(.blocked, "B站动态接口触发风控（-352），请稍后重试")
-        case 4101152, 4101131, 4101105: return VideoParseError(.notFound, "B站动态不存在或不可见（\(code)）")
-        case -101: return VideoParseError(.unsupported, "该动态需要登录后查看，请先到「我的」页登录哔哩哔哩")
-        default: return VideoParseError(.unknown, "B站动态接口返回 code=\(code) \(message)")
+        case -352: return VideoParseError(.blocked, coreMessage("B站动态接口触发风控（-352），请稍后重试"))
+        case 4101152, 4101131, 4101105: return VideoParseError(.notFound, coreMessage("B站动态不存在或不可见（%1$@）", "\(code)"))
+        case -101: return VideoParseError(.unsupported, coreMessage("该动态需要登录后查看，请先到「我的」页登录哔哩哔哩"))
+        default: return VideoParseError(.unknown, coreMessage("B站动态接口返回 code=%1$@ %2$@", "\(code)", "\(message)"))
         }
     }
 

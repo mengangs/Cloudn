@@ -200,7 +200,7 @@ public final class XunleiResolver: ShareResolver, @unchecked Sendable {
         // params.trace_file_ids 是 JSON 字符串：{"分享文件 id":"转存后新 id"}
         let trace = JSON(text: restored["params"]["trace_file_ids"].string)
         let savedId = trace?[file.fid].string.nilIfBlank ?? restored["file_id"].string
-        guard !savedId.isEmpty else { throw CloudnError("迅雷转存失败，请稍后重试") }
+        guard !savedId.isEmpty else { throw CloudnError(coreMessage("迅雷转存失败，请稍后重试")) }
         defer {
             Task.detached { [self] in
                 let del = OrderedJSON.object([("ids", .array([.string(savedId)])), ("space", .string(""))])
@@ -210,7 +210,7 @@ public final class XunleiResolver: ShareResolver, @unchecked Sendable {
         let detailURL = panBase + "/drive/v1/files/\(savedId)?_magic=2021&usage=PLAY&thumbnail_size=SIZE_LARGE&with=public_share_tag"
         let detail = try await pan("GET:/drive/v1/files/\(savedId)", url: detailURL, identity: id)
         let link = detail["links"]["application/octet-stream"]["url"].string.nilIfBlank ?? detail["web_content_link"].string
-        guard !link.isEmpty else { throw CloudnError("迅雷未返回下载链接") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("迅雷未返回下载链接")) }
         let size = detail["size"].int64
         return DownloadLink(fileName: file.name, url: link, size: size > 0 ? size : file.size, headers: ["User-Agent": Self.webUA])
     }
@@ -245,18 +245,18 @@ public final class XunleiResolver: ShareResolver, @unchecked Sendable {
     /// 读取登录凭据；access_token 即将过期（< 60s）时先用 refresh_token 续期并回写账号
     private func loginIdentity() async throws -> Identity {
         guard let raw = await credentials.cookie(for: .xunlei), var cred = XunleiCredential.parse(raw) else {
-            throw CloudnError("迅雷网盘需要登录后才能下载，请到「我的」页登录迅雷网盘")
+            throw CloudnError(coreMessage("迅雷网盘需要登录后才能下载，请到「我的」页登录迅雷网盘"))
         }
         let exp = XunleiCredential.jwtClaim(cred.accessToken, "exp").int64
         if cred.accessToken.isEmpty || (exp > 0 && exp - Int64(Date().timeIntervalSince1970) < 60) {
             // refresh_token 用过即换新：并发请求合并成一次续期（CredentialRenewal）
             let current = cred
             let renewedRaw = try await CredentialRenewal.shared.renew(.xunlei, raw: raw) { [self] in
-                guard let renewed = await refresh(current) else { throw CloudnError("迅雷登录已过期，请到「我的」页重新登录") }
+                guard let renewed = await refresh(current) else { throw CloudnError(coreMessage("迅雷登录已过期，请到「我的」页重新登录")) }
                 await credentials.updateCookie(renewed.serialized, replacing: raw, for: .xunlei)
                 return renewed.serialized
             }
-            guard let renewed = XunleiCredential.parse(renewedRaw) else { throw CloudnError("迅雷登录已过期，请到「我的」页重新登录") }
+            guard let renewed = XunleiCredential.parse(renewedRaw) else { throw CloudnError(coreMessage("迅雷登录已过期，请到「我的」页重新登录")) }
             cred = renewed
         }
         let device = cred.deviceId.nilIfBlank ?? guestDevice
@@ -303,8 +303,8 @@ public final class XunleiResolver: ShareResolver, @unchecked Sendable {
         let data = try await pan("GET:/drive/v1/share", url: url, identity: identity, anonymous: identity.token.isEmpty)
         // 提取码问题时服务端仍返回 HTTP 200 + 空列表，必须看 share_status
         switch data["share_status"].string {
-        case "PASS_CODE_EMPTY", "PASS_CODE_NEED": throw CloudnError("该分享需要提取码，请填写后重新解析")
-        case "PASS_CODE_ERROR": throw CloudnError("提取码错误，请检查后重新解析")
+        case "PASS_CODE_EMPTY", "PASS_CODE_NEED": throw CloudnError(coreMessage("该分享需要提取码，请填写后重新解析"))
+        case "PASS_CODE_ERROR": throw CloudnError(coreMessage("提取码错误，请检查后重新解析"))
         default: break
         }
         return (data, data["next_page_token"].string)
@@ -343,7 +343,7 @@ public final class XunleiResolver: ShareResolver, @unchecked Sendable {
                                        ("parent_id", .string("")), ("space", .string(""))])
         let created = try await pan("POST:/drive/v1/files", url: panBase + "/drive/v1/files", body: body, identity: id)
         let dirId = created["file"]["id"].string.nilIfBlank ?? created["id"].string
-        guard !dirId.isEmpty else { throw CloudnError("创建迅雷临时目录失败") }
+        guard !dirId.isEmpty else { throw CloudnError(coreMessage("创建迅雷临时目录失败")) }
         return dirId
     }
 
@@ -375,7 +375,7 @@ public final class XunleiResolver: ShareResolver, @unchecked Sendable {
             }
             if let method { req.method = method }
             let r = try await client.send(req)
-            guard let json = r.json, json.isObject else { throw CloudnError("迅雷响应解析失败（HTTP \(r.status)）") }
+            guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("迅雷响应解析失败（HTTP %1$@）", "\(r.status)")) }
             let err = json["error"].string
             if r.isSuccess && !json.has("error") { return json["data"].isObject ? json["data"] : json }
             // 验证码相关的错误（captcha_invalid / captcha_required / 验证码无效…）：第一次带旧 token 重新初始化，
@@ -392,15 +392,15 @@ public final class XunleiResolver: ShareResolver, @unchecked Sendable {
             }
             if !anonymous && captchaError && id.web {
                 // 网页登录的凭据：验证 token 要由网页端脚本签名申请，应用里续不上
-                throw CloudnError("迅雷网页登录的验证已过期。请到「我的」页退出迅雷后改用「账号密码登录」，之后可长期使用")
+                throw CloudnError(coreMessage("迅雷网页登录的验证已过期。请到「我的」页退出迅雷后改用「账号密码登录」，之后可长期使用"))
             }
             if r.status == 401 || err == "unauthenticated" {
-                throw CloudnError(anonymous ? "迅雷拒绝了匿名访问，请稍后重试" : "迅雷登录已失效，请到「我的」页重新登录")
+                throw CloudnError(anonymous ? coreText("迅雷拒绝了匿名访问，请稍后重试") : coreText("迅雷登录已失效，请到「我的」页重新登录"))
             }
             let msg = json.string("error_description", "message").nilIfBlank ?? err.nilIfBlank ?? "迅雷请求失败（HTTP \(r.status)）"
             throw CloudnError(msg)
         }
-        throw CloudnError("迅雷验证码刷新后仍失败，请稍后重试")
+        throw CloudnError(coreMessage("迅雷验证码刷新后仍失败，请稍后重试"))
     }
 
     private func initCaptcha(action: String, identity: Identity) async -> String? {
@@ -486,13 +486,13 @@ extension XunleiResolver: DriveManager {
 
     /// 文件详情 links.application/octet-stream.url（签名直链）；UA 必须用官方 app UA，浏览器 UA 会被 CDN 降级为整文件 200
     public func driveDownloadLink(_ file: ShareFile) async throws -> DownloadLink {
-        guard !file.isDirectory else { throw CloudnError("文件夹不能直接下载") }
+        guard !file.isDirectory else { throw CloudnError(coreMessage("文件夹不能直接下载")) }
         let id = try await driveIdentity()
         let url = panBase + "/drive/v1/files/\(file.fid)?_magic=2021&usage=PLAY&thumbnail_size=SIZE_LARGE" +
             "&with=hdr10&with=subtitle_files&with=task&with=public_share_tag"
         let detail = try await pan("GET:/drive/v1/files/\(file.fid)", url: url, identity: id)
         let link = detail["links"]["application/octet-stream"]["url"].string.nilIfBlank ?? detail["web_content_link"].string
-        guard !link.isEmpty else { throw CloudnError("迅雷未返回下载链接") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("迅雷未返回下载链接")) }
         let size = detail["size"].int64
         return DownloadLink(fileName: file.name, url: link, size: size > 0 ? size : file.size, headers: ["User-Agent": Self.appUA])
     }
@@ -531,13 +531,13 @@ extension XunleiResolver: DriveManager {
 
     /// POST /drive/v1/share：提取码由服务端生成并直接返回
     public func createShare(_ files: [ShareFile], expiry: ShareExpiry) async throws -> DriveShareLink {
-        guard !files.isEmpty else { throw CloudnError("请选择要分享的文件") }
+        guard !files.isEmpty else { throw CloudnError(coreMessage("请选择要分享的文件")) }
         try expiry.require(in: shareExpiryOptions)
         let id = try await driveIdentity()
         let title = files.count == 1 ? files[0].name : "分享 \(files.count) 个文件"
         let data = try await pan("POST:/drive/v1/share", url: panBase + "/drive/v1/share",
                                  body: Self.shareBody(ids: files.map(\.fid), title: title, days: expiry.isForever ? -1 : expiry.days), identity: id)
-        guard let link = Self.parseShareLink(data) else { throw CloudnError("迅雷创建分享失败") }
+        guard let link = Self.parseShareLink(data) else { throw CloudnError(coreMessage("迅雷创建分享失败")) }
         return link
     }
 
@@ -625,7 +625,7 @@ extension XunleiResolver: DriveUploader {
                                     identity: id)
         // 秒传：服务端已有同 GCID 的文件（phase 直接完成，或不再要求断点续传上传）
         if Self.isRapidUpload(created) { progress(.finishing, 1); return }
-        guard let ticket = Self.parseUploadTicket(created) else { throw CloudnError("迅雷未返回上传凭证，请稍后重试") }
+        guard let ticket = Self.parseUploadTicket(created) else { throw CloudnError(coreMessage("迅雷未返回上传凭证，请稍后重试")) }
         try await putObject(file, size: size, ticket: ticket, progress: progress)
         // 对象存储收齐后由迅雷异步落库（OpenList 也不轮询），稍等再让调用方刷新
         progress(.finishing, 1)
@@ -801,7 +801,7 @@ extension XunleiResolver: DriveUploader {
 
         let initiated = try await objectRequest(ticket, signer: signer, method: "POST", query: [("uploads", "")], contentType: octet, body: Data())
         guard let uploadId = UploadUtil.xmlValue("UploadId", in: initiated.text)?.nilIfBlank else {
-            throw CloudnError("迅雷对象存储未返回分片上传 ID")
+            throw CloudnError(coreMessage("迅雷对象存储未返回分片上传 ID"))
         }
         var etags: [String] = []
         var sent: Int64 = 0
@@ -813,7 +813,7 @@ extension XunleiResolver: DriveUploader {
             let r = try await objectRequest(ticket, signer: signer, method: "PUT", query: query, contentType: octet, body: data) { done in
                 progress(.uploading, Double(base + done) / total)
             }
-            guard let etag = r.header("ETag")?.nilIfBlank else { throw CloudnError("迅雷分片上传未返回 ETag") }
+            guard let etag = r.header("ETag")?.nilIfBlank else { throw CloudnError(coreMessage("迅雷分片上传未返回 ETag")) }
             etags.append(etag)
             sent += part.length
         }
@@ -824,7 +824,7 @@ extension XunleiResolver: DriveUploader {
                                            contentType: "application/xml", body: Data(xml.utf8))
         // S3 合并失败时可能是 HTTP 200 + <Error>
         if done.text.contains("<Error>") {
-            throw CloudnError("迅雷合并分片失败：\(UploadUtil.xmlValue("Code", in: done.text) ?? "未知错误")")
+            throw CloudnError(coreMessage("迅雷合并分片失败：%1$@", "\(UploadUtil.xmlValue("Code", in: done.text) ?? coreText("未知错误"))"))
         }
     }
 
@@ -841,6 +841,6 @@ extension XunleiResolver: DriveUploader {
             last = r
         }
         let code = last.flatMap { UploadUtil.xmlValue("Code", in: $0.text) } ?? ""
-        throw CloudnError("迅雷对象存储上传失败（HTTP \(last?.status ?? 0)\(code.isEmpty ? "" : " " + code)）")
+        throw CloudnError(coreMessage("迅雷对象存储上传失败（HTTP %1$@%2$@）", "\(last?.status ?? 0)", "\(code.isEmpty ? "" : " " + code)"))
     }
 }

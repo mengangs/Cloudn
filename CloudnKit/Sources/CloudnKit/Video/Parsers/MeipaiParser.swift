@@ -12,15 +12,15 @@ struct MeipaiParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let id = link.id
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法识别美拍链接") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法识别美拍链接")) }
         let first = link.url.range(of: "/video/") != nil ? "video" : "media"
         let paths = first == "video" ? ["video", "media"] : ["media", "video"]
 
-        var lastError: Error = VideoParseError(.notFound, "美拍作品不存在或已删除")
+        var lastError: Error = VideoParseError(.notFound, coreMessage("美拍作品不存在或已删除"))
         for path in paths {
             let pageURL = "https://www.meipai.com/\(path)/\(id)"
             do {
-                let html = try await VideoHTTP.getText(pageURL, headers: headers, what: "美拍作品页")
+                let html = try await VideoHTTP.getText(pageURL, headers: headers, what: coreText("美拍作品页"))
                 if let result = build(html, id: id, pageURL: pageURL) { return result }
             } catch {
                 lastError = error

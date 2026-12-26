@@ -42,7 +42,7 @@ public enum Bencode {
     public static func decode(_ data: Data) throws -> BValue {
         var p = Parser(bytes: [UInt8](data))
         let v = try p.value(depth: 0)
-        guard p.i == p.bytes.count else { throw BencodeError(message: "B 编码末尾有多余数据") }
+        guard p.i == p.bytes.count else { throw BencodeError(message: coreText("B 编码末尾有多余数据")) }
         return v
     }
 
@@ -96,14 +96,14 @@ public enum Bencode {
         init(bytes: [UInt8]) { self.bytes = bytes }
 
         mutating func value(depth: Int) throws -> BValue {
-            guard depth < 64 else { throw BencodeError(message: "B 编码嵌套过深") }
-            guard i < bytes.count else { throw BencodeError(message: "B 编码数据不完整") }
+            guard depth < 64 else { throw BencodeError(message: coreText("B 编码嵌套过深")) }
+            guard i < bytes.count else { throw BencodeError(message: coreText("B 编码数据不完整")) }
             switch bytes[i] {
             case UInt8(ascii: "i"):
                 i += 1
                 let end = try find(UInt8(ascii: "e"))
                 guard let s = String(bytes: bytes[i..<end], encoding: .ascii), let v = Int64(s) else {
-                    throw BencodeError(message: "B 编码整数无效")
+                    throw BencodeError(message: coreText("B 编码整数无效"))
                 }
                 i = end + 1
                 return .int(v)
@@ -111,7 +111,7 @@ public enum Bencode {
                 i += 1
                 var list: [BValue] = []
                 while true {
-                    guard i < bytes.count else { throw BencodeError(message: "B 编码列表未结束") }
+                    guard i < bytes.count else { throw BencodeError(message: coreText("B 编码列表未结束")) }
                     if bytes[i] == UInt8(ascii: "e") { i += 1; break }
                     list.append(try value(depth: depth + 1))
                 }
@@ -120,7 +120,7 @@ public enum Bencode {
                 i += 1
                 var dict: [Data: BValue] = [:]
                 while true {
-                    guard i < bytes.count else { throw BencodeError(message: "B 编码字典未结束") }
+                    guard i < bytes.count else { throw BencodeError(message: coreText("B 编码字典未结束")) }
                     if bytes[i] == UInt8(ascii: "e") { i += 1; break }
                     let key = try string()
                     let start = i
@@ -137,10 +137,10 @@ public enum Bencode {
         mutating func string() throws -> ArraySlice<UInt8> {
             let colon = try find(UInt8(ascii: ":"))
             guard colon > i, colon - i <= 12, let s = String(bytes: bytes[i..<colon], encoding: .ascii), let n = Int(s), n >= 0 else {
-                throw BencodeError(message: "B 编码字符串长度无效")
+                throw BencodeError(message: coreText("B 编码字符串长度无效"))
             }
             let start = colon + 1
-            guard start + n <= bytes.count else { throw BencodeError(message: "B 编码字符串不完整") }
+            guard start + n <= bytes.count else { throw BencodeError(message: coreText("B 编码字符串不完整")) }
             i = start + n
             return bytes[start..<start + n]
         }
@@ -151,7 +151,7 @@ public enum Bencode {
                 if bytes[j] == byte { return j }
                 j += 1
             }
-            throw BencodeError(message: "B 编码数据不完整")
+            throw BencodeError(message: coreText("B 编码数据不完整"))
         }
     }
 }

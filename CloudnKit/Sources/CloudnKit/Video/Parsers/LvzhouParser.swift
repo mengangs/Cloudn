@@ -12,9 +12,9 @@ struct LvzhouParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let sid = link.id
-        guard !sid.isEmpty else { throw VideoParseError(.unsupported, "无法识别绿洲链接") }
+        guard !sid.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法识别绿洲链接")) }
         let pageURL = "https://m.oasis.weibo.cn/v1/h5/share?sid=\(sid)"
-        let html = try await VideoHTTP.getText(pageURL, headers: headers, what: "绿洲分享页")
+        let html = try await VideoHTTP.getText(pageURL, headers: headers, what: coreText("绿洲分享页"))
         let page = Self.page(html)
         let base = FileNames.base(page.title, fallback: "oasis_\(sid)")
         var medias: [VideoMedia] = []
@@ -27,7 +27,7 @@ struct LvzhouParser: VideoParser {
             }
         }
         guard !medias.isEmpty else {
-            throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频（绿洲作品可能已删除）")
+            throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频（绿洲作品可能已删除）"))
         }
         let cover = page.cover.isEmpty ? (page.images.first ?? "") : page.cover
         return VideoParseResult(platform: platform, title: page.title, author: page.author, avatar: page.avatar, cover: cover,

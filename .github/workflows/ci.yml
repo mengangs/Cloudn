@@ -2,56 +2,78 @@ name: CI
 
 on:
   push:
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  localization:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r scripts/localization-requirements.txt
+      - run: python scripts/validate-localizations.py
+
   core-linux:
-    name: CloudnKit (Linux)
     runs-on: ubuntu-latest
     container: swift:6.1-noble
     steps:
       - uses: actions/checkout@v5
-      - name: Install python3
-        run: apt-get update -qq && apt-get install -y -qq python3 > /dev/null
-      - name: Test
-        working-directory: CloudnKit
-        run: |
-          python3 Tests/Server/test_server.py 8765 &
-          sleep 1
-          CLOUDN_TEST_SERVER=http://127.0.0.1:8765 swift test
+      - run: apt-get update -qq && apt-get install -y -qq python3
+      - run: bash scripts/test-core.sh
 
   ios:
-    name: iOS app
-    runs-on: macos-15
+    needs: localization
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v5
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
-      - name: CloudnKit tests (macOS)
-        working-directory: CloudnKit
-        run: |
-          python3 Tests/Server/test_server.py 8765 &
-          sleep 1
-          CLOUDN_TEST_SERVER=http://127.0.0.1:8765 swift test
-      - name: Build for iOS Simulator
-        run: |
-          xcodebuild -project Cloudn.xcodeproj -scheme Cloudn -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build-sim.log | grep -E '(error|warning):|BUILD (SUCCEEDED|FAILED)' | head -300
-          exit ${PIPESTATUS[0]}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r scripts/localization-requirements.txt
       - name: Build unsigned IPA
-        run: |
-          set -o pipefail
-          xcodebuild -project Cloudn.xcodeproj -scheme Cloudn -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -5
-          mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/Cloudn.app Payload/
-          zip -qry Cloudn-unsigned.ipa Payload
+        timeout-minutes: 20
+        run: bash scripts/build-ipa.sh
+        env:
+          CLOUDN_RELEASE_REPOSITORY: ${{ github.repository }}
       - uses: actions/upload-artifact@v4
         with:
           name: Cloudn-unsigned-ipa
-          path: Cloudn-unsigned.ipa
+          path: |
+            build/distribution/Cloudn-unsigned.ipa
+            build/distribution/SHA256SUMS.txt
           if-no-files-found: error
+      - name: Compile simulator app
+        if: ${{ !cancelled() }}
+        id: simulator
+        timeout-minutes: 15
+        run: |
+          xcodebuild -project Cloudn.xcodeproj -scheme Cloudn -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Check compiled simulator resources and launch
+        timeout-minutes: 12
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        run: |
+          python3 scripts/validate-localizations.py --built-app build/sim/Build/Products/Debug-iphonesimulator/Cloudn.app
+          bash scripts/simulator-smoke.sh build/sim/Build/Products/Debug-iphonesimulator/Cloudn.app
+      - name: Run macOS core and localization tests
+        if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        run: bash scripts/test-core.sh
+      - name: Check upstream Google Drive test fixtures
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: CloudnKit
+        env:
+          CLOUDN_LIVE: '1'
+        run: swift test --filter 'LiveDriveTests[./](testGoogleFolder|testGoogleFile|testGoogleSlides)$'

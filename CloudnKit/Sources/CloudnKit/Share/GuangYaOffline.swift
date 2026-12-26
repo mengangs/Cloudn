@@ -6,17 +6,17 @@ import Foundation
 
 extension GuangYaResolver: DriveOfflineDownloader {
     public var offlineSchemes: [String] { ["magnet:", "http", "ed2k:", "ftp:"] }
-    public var offlineNote: String { "支持磁力与网址链接。离线次数与速度受光鸭云盘会员权益限制" }
+    public var offlineNote: String { coreText("支持磁力与网址链接。离线次数与速度受光鸭云盘会员权益限制") }
 
     public func addOfflineTask(_ url: String, to folderId: String) async throws -> String? {
         let link = url.trimmed
-        guard !link.isEmpty else { throw CloudnError("链接无效") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("链接无效")) }
         let cred = try await credential()
-        let resolved = try await call("resolve_res", .object([("url", .string(link))]), fallback: "链接解析失败", cred: cred,
+        let resolved = try await call("resolve_res", .object([("url", .string(link))]), fallback: coreText("链接解析失败"), cred: cred,
                                       prefix: "/cloudcollection/v1/")
         let request = Self.offlineCreateBody(resolved, source: link, parentId: folderId)
-        let data = try await call("create_task", request.body, fallback: "创建离线任务失败", cred: cred, prefix: "/cloudcollection/v1/")
-        guard !data["taskId"].string.isEmpty else { throw CloudnError("创建离线任务失败") }
+        let data = try await call("create_task", request.body, fallback: coreText("创建离线任务失败"), cred: cred, prefix: "/cloudcollection/v1/")
+        guard !data["taskId"].string.isEmpty else { throw CloudnError(coreMessage("创建离线任务失败")) }
         return request.name
     }
 
@@ -27,7 +27,7 @@ extension GuangYaResolver: DriveOfflineDownloader {
         for _ in 0..<5 {
             var pairs: [(String, OrderedJSON)] = [("pageSize", .int(100))]
             if !cursor.isEmpty { pairs.append(("cursor", .string(cursor))) }
-            let data = try await call("list_task", .object(pairs), fallback: "获取离线任务失败", cred: cred, prefix: "/cloudcollection/v1/")
+            let data = try await call("list_task", .object(pairs), fallback: coreText("获取离线任务失败"), cred: cred, prefix: "/cloudcollection/v1/")
             let tasks = Self.parseOfflineTasks(data)
             all += tasks
             let next = data["cursor"].string
@@ -40,7 +40,7 @@ extension GuangYaResolver: DriveOfflineDownloader {
     public func removeOfflineTasks(_ ids: [String]) async throws {
         guard !ids.isEmpty else { return }
         let cred = try await credential()
-        _ = try await call("delete_task", .object([("taskIds", .array(ids.map { .string($0) }))]), fallback: "删除离线任务失败",
+        _ = try await call("delete_task", .object([("taskIds", .array(ids.map { .string($0) }))]), fallback: coreText("删除离线任务失败"),
                            cred: cred, prefix: "/cloudcollection/v2/")
     }
 
@@ -77,8 +77,8 @@ extension GuangYaResolver: DriveOfflineDownloader {
             let state: OfflineTaskState
             switch t["status"].int {
             case 2, 5: state = .done
-            case 3: state = .failed("离线下载失败")
-            case 4: state = .failed("任务已取消")
+            case 3: state = .failed(coreText("离线下载失败"))
+            case 4: state = .failed(coreText("任务已取消"))
             case 1: state = .running
             default: state = .waiting
             }

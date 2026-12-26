@@ -29,7 +29,7 @@ enum YouTubeSignature {
         #endif
     }
 
-    static let unsupportedError = VideoParseError(.unsupported, "当前平台无法执行 JavaScript，解不开 YouTube 播放地址的签名")
+    static let unsupportedError = VideoParseError(.unsupported, coreMessage("当前平台无法执行 JavaScript，解不开 YouTube 播放地址的签名"))
 
     /// 求解一批挑战。`playerJS` 为空时要求缓存里已有该版本预处理过的播放器。
     static func solve(playerID: String, playerJS: String?, sig: [String], n: [String]) async throws -> Solution {
@@ -46,7 +46,7 @@ enum YouTubeSignature {
         } else if let js = playerJS, !js.isEmpty {
             player = js
         } else {
-            throw VideoParseError(.unknown, "缺少 YouTube 播放器脚本，无法求解签名")
+            throw VideoParseError(.unknown, coreMessage("缺少 YouTube 播放器脚本，无法求解签名"))
         }
 
         let (request, types) = requestJSON(sig: sigs, n: ns)
@@ -78,9 +78,9 @@ enum YouTubeSignature {
 
     /// 解析求解脚本的输出：`{"type":"result","responses":[{"type":"result","data":{挑战:结果}}|{"type":"error",...}],"preprocessed_player":"..."}`
     static func parseOutput(_ text: String, types: [String]) throws -> (solution: Solution, preprocessed: String) {
-        guard let json = JSON(text: text) else { throw VideoParseError(.unknown, "YouTube 签名求解脚本输出无法解析") }
+        guard let json = JSON(text: text) else { throw VideoParseError(.unknown, coreMessage("YouTube 签名求解脚本输出无法解析")) }
         if json["type"].string == "error" {
-            throw VideoParseError(.unknown, "YouTube 签名求解失败：\(String(json["error"].string.prefix(200)))")
+            throw VideoParseError(.unknown, coreMessage("YouTube 签名求解失败：%1$@", "\(String(json["error"].string.prefix(200)))"))
         }
         var solution = Solution()
         let responses = json["responses"].array
@@ -161,11 +161,11 @@ enum YouTubeSignature {
             cached.exception = nil
             return cached
         }
-        guard let context = JSContext() else { throw VideoParseError(.unknown, "无法创建 JavaScript 运行环境") }
+        guard let context = JSContext() else { throw VideoParseError(.unknown, coreMessage("无法创建 JavaScript 运行环境")) }
         let setup = YouTubeSolverScripts.lib + "\nObject.assign(globalThis, lib);\n" + YouTubeSolverScripts.core
         _ = context.evaluateScript(setup)
         if let e = context.exception {
-            throw VideoParseError(.unknown, "YouTube 签名求解脚本加载失败：\(e.toString() ?? "")")
+            throw VideoParseError(.unknown, coreMessage("YouTube 签名求解脚本加载失败：%1$@", "\(e.toString() ?? "")"))
         }
         sharedContext = context
         return context
@@ -185,11 +185,11 @@ enum YouTubeSignature {
         if let e = context.exception {
             let message = String((e.toString() ?? "").prefix(200))
             sharedContext = nil
-            throw VideoParseError(.unknown, "YouTube 签名求解失败（播放器结构可能已变化）：\(message)")
+            throw VideoParseError(.unknown, coreMessage("YouTube 签名求解失败（播放器结构可能已变化）：%1$@", "\(message)"))
         }
         guard let value, value.isString, let text = value.toString() else {
             sharedContext = nil
-            throw VideoParseError(.unknown, "YouTube 签名求解脚本没有输出")
+            throw VideoParseError(.unknown, coreMessage("YouTube 签名求解脚本没有输出"))
         }
         return text
     }

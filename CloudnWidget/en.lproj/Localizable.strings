@@ -1,0 +1,18 @@
+// Cloudn · SPDX-License-Identifier: AGPL-3.0-or-later
+"%1$@ 个" = "%1$@";
+"下载失败" = "Download failed";
+"下载完成" = "Download completed";
+"下载已暂停" = "Download paused";
+"不到 1 分钟" = "Less than 1 min";
+"失败" = "Failed";
+"完成" = "Done";
+"已完成 %1$@ 个" = "Completed · %1$@";
+"已暂停" = "Paused";
+"暂停" = "pause";
+"正在下载 %1$@ 个文件" = "Downloading · %1$@";
+"还剩约 %1$@ 分钟" = "About %1$@ min left";
+"还剩约 %1$@ 小时" = "About %1$@ hr left";
+"还剩约 %1$@ 小时 %2$@ 分" = "About %1$@ hr %2$@ min left";
+"还要很久" = "More than two days left";
+"进度未更新，打开应用查看" = "The progress is not updated, open the app to check";
+"马上就好" = "Almost done";

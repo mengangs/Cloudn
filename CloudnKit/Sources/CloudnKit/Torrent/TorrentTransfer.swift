@@ -41,7 +41,7 @@ struct TorrentTransfer {
     /// 下载完成返回产物（单文件或目录），在 workDir/bt 下
     func run() async throws -> URL {
         let swarm = try await start()
-        guard let storage = await swarm.storage else { throw TransferError("种子信息不完整") }
+        guard let storage = await swarm.storage else { throw TransferError(coreText("种子信息不完整")) }
         await swarm.flush()
         return storage.outputURL
     }
@@ -49,7 +49,7 @@ struct TorrentTransfer {
     /// 只取元数据（解析页列出文件用）
     func fetchMetadata() async throws -> TorrentInfo {
         let swarm = try await start()
-        guard let info = await swarm.info else { throw TransferError("没有拿到种子信息") }
+        guard let info = await swarm.info else { throw TransferError(coreText("没有拿到种子信息")) }
         return info
     }
 
@@ -75,10 +75,10 @@ struct TorrentTransfer {
                 }
                 let elapsed = Date().timeIntervalSince(began)
                 if await swarm.knownCount == 0, elapsed > Self.noPeerTimeout {
-                    throw TransferError("没有找到可用的节点（可能已无人做种，或网络屏蔽了 BT）")
+                    throw TransferError(coreText("没有找到可用的节点（可能已无人做种，或网络屏蔽了 BT）"))
                 }
                 if await swarm.info == nil, elapsed > Self.metadataTimeout {
-                    throw TransferError("长时间没有拿到种子信息，请稍后再试")
+                    throw TransferError(coreText("长时间没有拿到种子信息，请稍后再试"))
                 }
                 try await Task.sleep(nanoseconds: 500_000_000)
             }

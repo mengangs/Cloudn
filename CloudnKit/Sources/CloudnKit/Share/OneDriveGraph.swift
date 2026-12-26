@@ -99,16 +99,16 @@ extension OneDriveResolver {
         let code = error["code"].string
         let message = error["message"].string
         switch (r.status, code) {
-        case (401, _): return CloudnError("OneDrive 登录已失效，请到「我的」页重新登录", code: 401)
-        case (_, "nameAlreadyExists"): return CloudnError("已有同名的文件或文件夹")
-        case (_, "itemNotFound"): return CloudnError("文件不存在或已被删除")
-        case (_, "quotaLimitReached"), (_, "insufficientStorage"): return CloudnError("OneDrive 空间不足")
-        case (_, "activityLimitReached"), (429, _): return CloudnError("OneDrive 请求太频繁，请稍后再试")
-        case (_, "accessDenied"), (403, _): return CloudnError("OneDrive 拒绝了这个操作（没有权限）", code: 403)
-        case (_, "notAllowed"): return CloudnError("OneDrive 不允许这个操作")
+        case (401, _): return CloudnError(coreMessage("OneDrive 登录已失效，请到「我的」页重新登录"), code: 401)
+        case (_, "nameAlreadyExists"): return CloudnError(coreMessage("已有同名的文件或文件夹"))
+        case (_, "itemNotFound"): return CloudnError(coreMessage("文件不存在或已被删除"))
+        case (_, "quotaLimitReached"), (_, "insufficientStorage"): return CloudnError(coreMessage("OneDrive 空间不足"))
+        case (_, "activityLimitReached"), (429, _): return CloudnError(coreMessage("OneDrive 请求太频繁，请稍后再试"))
+        case (_, "accessDenied"), (403, _): return CloudnError(coreMessage("OneDrive 拒绝了这个操作（没有权限）"), code: 403)
+        case (_, "notAllowed"): return CloudnError(coreMessage("OneDrive 不允许这个操作"))
         default:
-            if r.status >= 500 { return CloudnError("OneDrive 暂时不可用（HTTP \(r.status)），请稍后重试") }
-            return CloudnError("OneDrive：\(message.nilIfBlank ?? "请求失败（HTTP \(r.status)）")")
+            if r.status >= 500 { return CloudnError(coreMessage("OneDrive 暂时不可用（HTTP %1$@），请稍后重试", "\(r.status)")) }
+            return CloudnError(coreMessage("OneDrive：%1$@", "\(message.nilIfBlank ?? coreText("请求失败（HTTP %1$@）", "\(r.status)"))"))
         }
     }
 
@@ -151,12 +151,12 @@ extension OneDriveResolver: DriveManager {
     }
 
     public func driveDownloadLink(_ file: ShareFile) async throws -> DownloadLink {
-        guard !file.isDirectory else { throw CloudnError("文件夹无法直接下载") }
+        guard !file.isDirectory else { throw CloudnError(coreMessage("文件夹无法直接下载")) }
         // 个人版带 $select 时常常不返回直链字段：取完整条目；还没有就请求 /content，读 302 跳转里的预授权地址
         let json = try await graphRequest("GET", Self.itemPath(file.fid))
         var url = json["@microsoft.graph.downloadUrl"].string
         if url.isEmpty { url = try await contentRedirect(file.fid) }
-        guard !url.isEmpty else { throw CloudnError("OneDrive 没有返回下载地址") }
+        guard !url.isEmpty else { throw CloudnError(coreMessage("OneDrive 没有返回下载地址")) }
         let size = json["size"].int64 > 0 ? json["size"].int64 : file.size
         return DownloadLink(fileName: file.name, url: url, size: size, headers: ["User-Agent": Self.ua])
     }
@@ -206,7 +206,7 @@ extension OneDriveResolver: DriveManager {
     public var shareRoleOptions: [ShareRole] { ShareRole.allCases }
     public var supportsSharePassword: Bool { true }
     public var shareOptionsNote: String {
-        "「仅组织内的人」只适用于工作或学校账号。个人版设有效期、密码需要 Microsoft 365 订阅，没有订阅时 OneDrive 会拒绝。"
+        coreText("「仅组织内的人」只适用于工作或学校账号。个人版设有效期、密码需要 Microsoft 365 订阅，没有订阅时 OneDrive 会拒绝。")
     }
     public var supportsShareManagement: Bool { true }
 
@@ -216,9 +216,9 @@ extension OneDriveResolver: DriveManager {
 
     /// 每个文件各建一个链接；多个文件时一行一个
     public func createShare(_ files: [ShareFile], options: ShareOptions) async throws -> DriveShareLink {
-        guard !files.isEmpty else { throw CloudnError("请选择要分享的文件") }
+        guard !files.isEmpty else { throw CloudnError(coreMessage("请选择要分享的文件")) }
         let info = try await driveInfo()
-        if options.audience == .organization, info.isPersonal { throw CloudnError("个人版 OneDrive 没有「组织」，请选择「知道链接的任何人」") }
+        if options.audience == .organization, info.isPersonal { throw CloudnError(coreMessage("个人版 OneDrive 没有「组织」，请选择「知道链接的任何人」")) }
         var urls: [String] = []
         let restricted = info.isPersonal && (!options.password.isEmpty || !options.expiry.isForever)
         for file in files {
@@ -226,10 +226,10 @@ extension OneDriveResolver: DriveManager {
             do {
                 json = try await graphRequest("POST", Self.itemPath(file.fid) + "/createLink", body: Self.linkBody(options, now: Date()))
             } catch let e as CloudnError where restricted && e.code == 403 {
-                throw CloudnError("个人版 OneDrive 设置密码或有效期需要 Microsoft 365 订阅")
+                throw CloudnError(coreMessage("个人版 OneDrive 设置密码或有效期需要 Microsoft 365 订阅"))
             }
             let url = json["link"]["webUrl"].string
-            guard !url.isEmpty else { throw CloudnError("OneDrive 创建分享失败") }
+            guard !url.isEmpty else { throw CloudnError(coreMessage("OneDrive 创建分享失败")) }
             urls.append(url)
         }
         return DriveShareLink(url: urls.joined(separator: "\n"), pwd: options.password)
@@ -259,7 +259,7 @@ extension OneDriveResolver: DriveManager {
         switch link["scope"].string {
         case "anonymous": audience = ShareAudience.anyone.label
         case "organization": audience = ShareAudience.organization.label
-        default: audience = "指定的人"
+        default: audience = coreText("指定的人")
         }
         let role = link["type"].string == "edit" || p["roles"].array.contains { $0.string == "write" } ? ShareRole.edit.label : ShareRole.view.label
         let expires = p["expirationDateTime"].string.isEmpty ? "" : ISO8601DateFormatter.listText(p["expirationDateTime"].string)
@@ -294,7 +294,7 @@ extension OneDriveResolver: DriveUploader {
         let session = try await graphRequest("POST", base + "/createUploadSession",
                                              body: ["item": ["@microsoft.graph.conflictBehavior": "rename"]], token: token)
         let uploadURL = session["uploadUrl"].string
-        guard !uploadURL.isEmpty else { throw CloudnError("OneDrive 创建上传会话失败") }
+        guard !uploadURL.isEmpty else { throw CloudnError(coreMessage("OneDrive 创建上传会话失败")) }
         var offset: Int64 = 0
         while offset < size {
             let length = min(Self.uploadChunk, size - offset)

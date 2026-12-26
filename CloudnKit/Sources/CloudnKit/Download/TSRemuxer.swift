@@ -26,7 +26,7 @@ public enum TSRemuxer {
     public static func remux(video ts: URL, audio: URL? = nil, to output: URL, shouldCancel: () -> Bool = { false }) throws {
         let fm = FileManager.default
         try? fm.removeItem(at: output)
-        guard fm.createFile(atPath: output.path, contents: nil) else { throw TransferError("无法创建 MP4 文件") }
+        guard fm.createFile(atPath: output.path, contents: nil) else { throw TransferError(coreText("无法创建 MP4 文件")) }
         let handle = try FileHandle(forWritingTo: output)
         var succeeded = false
         defer {
@@ -48,7 +48,7 @@ public enum TSRemuxer {
         if shouldCancel() { throw CancellationError() }
         let hasVideo = videoTrack.sampleCount > 0
         let hasAudio = audioTrack.sampleCount > 0 && audioTrack.config != nil
-        guard hasVideo || hasAudio else { throw TransferError("TS 里没有可转封装的 H.264 / HEVC / AAC 数据") }
+        guard hasVideo || hasAudio else { throw TransferError(coreText("TS 里没有可转封装的 H.264 / HEVC / AAC 数据")) }
 
         try sink.finishMdat()
         let moov = MP4Builder.moov(video: hasVideo ? videoTrack : nil, audio: hasAudio ? audioTrack : nil)

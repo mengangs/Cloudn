@@ -79,7 +79,7 @@ enum PeerMessage: Equatable {
         let b = [UInt8](body)
         guard let id = b.first else { return .keepAlive }
         func u32(_ at: Int) throws -> Int {
-            guard at + 4 <= b.count else { throw TransferError("peer 消息不完整") }
+            guard at + 4 <= b.count else { throw TransferError(coreText("peer 消息不完整")) }
             return Int(PeerWire.readBE32(b, at))
         }
         switch id {
@@ -91,11 +91,11 @@ enum PeerMessage: Equatable {
         case 5: return .bitfield(Data(b[1...]))
         case 6: return .request(index: try u32(1), begin: try u32(5), length: try u32(9))
         case 7:
-            guard b.count >= 9 else { throw TransferError("peer 消息不完整") }
+            guard b.count >= 9 else { throw TransferError(coreText("peer 消息不完整")) }
             return .piece(index: try u32(1), begin: try u32(5), block: Data(b[9...]))
         case 8: return .cancel(index: try u32(1), begin: try u32(5), length: try u32(9))
         case 20:
-            guard b.count >= 2 else { throw TransferError("peer 消息不完整") }
+            guard b.count >= 2 else { throw TransferError(coreText("peer 消息不完整")) }
             return .extended(id: b[1], payload: Data(b[2...]))
         default: return .other(id)
         }
@@ -124,8 +124,8 @@ enum PeerWire {
     /// 校验对方握手，返回是否支持扩展协议
     static func parseHandshake(_ data: Data, infoHash: [UInt8]) throws -> Bool {
         let b = [UInt8](data)
-        guard b.count == 68, b[0] == 19, Array(b[1..<20]) == protocolName else { throw TransferError("peer 握手无效") }
-        guard Array(b[28..<48]) == infoHash else { throw TransferError("peer 的种子不一致") }
+        guard b.count == 68, b[0] == 19, Array(b[1..<20]) == protocolName else { throw TransferError(coreText("peer 握手无效")) }
+        guard Array(b[28..<48]) == infoHash else { throw TransferError(coreText("peer 的种子不一致")) }
         return b[25] & 0x10 != 0
     }
 
@@ -167,7 +167,7 @@ enum PeerWire {
 
     static func parseMetadataMessage(_ payload: Data) throws -> MetadataMessage {
         let (head, used) = try Bencode.decodePrefix(payload)
-        guard let type = head["msg_type"]?.int, let piece = head["piece"]?.int else { throw TransferError("元数据消息无效") }
+        guard let type = head["msg_type"]?.int, let piece = head["piece"]?.int else { throw TransferError(coreText("元数据消息无效")) }
         switch type {
         case 0: return .request(piece: Int(piece))
         case 1:

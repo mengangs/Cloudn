@@ -20,7 +20,7 @@ public protocol TorrentNetwork: Sendable {
 
 enum TorrentTimeout {
     struct Expired: Error, LocalizedError {
-        var errorDescription: String? { "连接超时" }
+        var errorDescription: String? { coreText("连接超时") }
     }
 
     static func run<T: Sendable>(_ seconds: TimeInterval, _ body: @escaping @Sendable () async throws -> T) async throws -> T {
@@ -45,7 +45,7 @@ public struct SystemTorrentNetwork: TorrentNetwork {
     private static let queue = DispatchQueue(label: "cloudn.torrent.net", attributes: .concurrent)
 
     public func connect(_ address: PeerAddress, timeout: TimeInterval) async throws -> PeerStream {
-        guard let port = NWEndpoint.Port(rawValue: address.port) else { throw TransferError("peer 端口无效") }
+        guard let port = NWEndpoint.Port(rawValue: address.port) else { throw TransferError(coreText("peer 端口无效")) }
         let tcp = NWProtocolTCP.Options()
         tcp.connectionTimeout = Int(max(1, timeout))
         tcp.noDelay = true
@@ -61,7 +61,7 @@ public struct SystemTorrentNetwork: TorrentNetwork {
     }
 
     public func udpRequest(_ address: PeerAddress, payload: Data, timeout: TimeInterval) async throws -> Data {
-        guard let port = NWEndpoint.Port(rawValue: address.port) else { throw TransferError("端口无效") }
+        guard let port = NWEndpoint.Port(rawValue: address.port) else { throw TransferError(coreText("端口无效")) }
         let conn = NWConnection(host: NWEndpoint.Host(address.host), port: port, using: .udp)
         defer { conn.cancel() }
         return try await TorrentTimeout.run(timeout) {
@@ -76,7 +76,7 @@ public struct SystemTorrentNetwork: TorrentNetwork {
                         })
                         conn.receiveMessage { data, _, _, error in
                             guard once.claim() else { return }
-                            if let data, !data.isEmpty { cont.resume(returning: data) } else { cont.resume(throwing: error ?? TransferError("UDP 无响应")) }
+                            if let data, !data.isEmpty { cont.resume(returning: data) } else { cont.resume(throwing: error ?? TransferError(coreText("UDP 无响应"))) }
                         }
                     case .failed(let error):
                         if once.claim() { cont.resume(throwing: error) }
@@ -153,7 +153,7 @@ final class NWPeerStream: PeerStream, @unchecked Sendable {
             try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Data, Error>) in
                 conn.receive(minimumIncompleteLength: 1, maximumLength: 256 * 1024) { data, _, complete, error in
                     if let data, !data.isEmpty { cont.resume(returning: data) } else if let error { cont.resume(throwing: error) } else if complete {
-                        cont.resume(throwing: TransferError("peer 断开了连接"))
+                        cont.resume(throwing: TransferError(coreText("peer 断开了连接")))
                     } else {
                         cont.resume(returning: Data())
                     }
@@ -185,10 +185,10 @@ final class OnceFlag: @unchecked Sendable {
 public struct UnavailableTorrentNetwork: TorrentNetwork {
     public init() {}
     public func connect(_ address: PeerAddress, timeout: TimeInterval) async throws -> PeerStream {
-        throw TransferError("当前平台不支持 BT 下载")
+        throw TransferError(coreText("当前平台不支持 BT 下载"))
     }
     public func udpRequest(_ address: PeerAddress, payload: Data, timeout: TimeInterval) async throws -> Data {
-        throw TransferError("当前平台不支持 BT 下载")
+        throw TransferError(coreText("当前平台不支持 BT 下载"))
     }
 }
 

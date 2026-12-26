@@ -210,11 +210,11 @@ struct HLSTransfer {
         var audioURL: String?
         if playlist.isMaster {
             if playlist.isDRMProtected { throw TransferError(M3U8.drmMessage, permanent: true) }
-            guard let best = playlist.bestVariant else { throw TransferError("播放列表为空") }
+            guard let best = playlist.bestVariant else { throw TransferError(coreText("播放列表为空")) }
             audioURL = best.audio
             playlist = try await load(best.url)
         }
-        guard !playlist.segments.isEmpty else { throw TransferError("播放列表里没有分片") }
+        guard !playlist.segments.isEmpty else { throw TransferError(coreText("播放列表里没有分片")) }
         if playlist.isDRMProtected { throw TransferError(M3U8.drmMessage, permanent: true) }
         var audioPlaylist: M3U8?
         if let audioURL, let list = try? await load(audioURL), !list.segments.isEmpty {
@@ -224,7 +224,7 @@ struct HLSTransfer {
         if playlist.isLive {
             // 直播流没有尽头：只能下到当前播放列表里已有的片段
             Log.info("m3u8 没有 EXT-X-ENDLIST，按直播流处理，只下载当前已有的 \(playlist.segments.count) 个分片")
-            progress.setNote("直播流：只下载当前已有的片段（约 \(Int(saturating: playlist.totalDuration)) 秒）")
+            progress.setNote(coreText("直播流：只下载当前已有的片段（约 %1$@ 秒）", "\(Int(saturating: playlist.totalDuration))"))
         }
 
         let fm = FileManager.default
@@ -301,7 +301,7 @@ struct HLSTransfer {
         var keys: [String: Data] = [:]
         for uri in Set(segments[state.count...].compactMap { $0.key?.uri }) {
             let r = try await client.send(.get(uri, headers: headers.sortedPairs))
-            guard r.isSuccess, r.body.count == 16 else { throw TransferError("获取视频密钥失败") }
+            guard r.isSuccess, r.body.count == 16 else { throw TransferError(coreText("获取视频密钥失败")) }
             keys[uri] = r.body
         }
 
@@ -327,7 +327,7 @@ struct HLSTransfer {
                 var mapHeaders = headers.sortedPairs
                 if let range = playlist.mapRange { mapHeaders.append(("Range", range.header)) }
                 let r = try await client.send(.get(map, headers: mapHeaders))
-                guard r.isSuccess else { throw TransferError("获取初始化分片失败") }
+                guard r.isSuccess else { throw TransferError(coreText("获取初始化分片失败")) }
                 let body = try Self.slice(r.body, status: r.status, range: playlist.mapRange)
                 try out.write(contentsOf: body)
                 state.length = Int64(body.count)
@@ -355,10 +355,10 @@ struct HLSTransfer {
     static func slice(_ body: Data, status: Int, range: M3U8.ByteRange?) throws -> Data {
         guard let range else { return body }
         if status == 206 {
-            guard Int64(body.count) >= range.length else { throw TransferError("分片数据不完整") }
+            guard Int64(body.count) >= range.length else { throw TransferError(coreText("分片数据不完整")) }
             return body.count == Int(range.length) ? body : body.prefix(Int(range.length))
         }
-        guard Int64(body.count) >= range.offset + range.length else { throw TransferError("分片数据不完整") }
+        guard Int64(body.count) >= range.offset + range.length else { throw TransferError(coreText("分片数据不完整")) }
         let start = body.startIndex + Int(range.offset)
         return body.subdata(in: start ..< start + Int(range.length))
     }
@@ -367,7 +367,7 @@ struct HLSTransfer {
         let r = try await client.send(.get(url, headers: headers.sortedPairs))
         guard r.isSuccess else { throw TransferError(RangeTransfer.statusMessage(r.status)) }
         let text = r.text
-        guard text.contains("#EXTM3U") else { throw TransferError("不是有效的 m3u8 播放列表") }
+        guard text.contains("#EXTM3U") else { throw TransferError(coreText("不是有效的 m3u8 播放列表")) }
         return M3U8.parse(text, baseURL: r.url)
     }
 
@@ -388,7 +388,7 @@ struct HLSTransfer {
                 try await limiter?.throttleAsync(r.body.count)
                 var data = try Self.slice(r.body, status: r.status, range: segment.range)
                 if let key = segment.key {
-                    guard key.method == "AES-128", let k = keys[key.uri] else { throw TransferError("不支持的加密方式 \(key.method)") }
+                    guard key.method == "AES-128", let k = keys[key.uri] else { throw TransferError(coreText("不支持的加密方式 %1$@", "\(key.method)")) }
                     data = try Self.decrypt(data, key: k, iv: key.iv ?? Self.sequenceIV(segment.sequence))
                 }
                 // 已被暂停的这一轮不再落盘；原子写入自带唯一临时文件，快速暂停 / 继续时两轮不会写同一个 .tmp
@@ -432,10 +432,10 @@ struct HLSTransfer {
                 }
             }
         }
-        guard status == kCCSuccess else { throw TransferError("视频分片解密失败") }
+        guard status == kCCSuccess else { throw TransferError(coreText("视频分片解密失败")) }
         return out.prefix(outLength)
         #else
-        throw TransferError("当前平台不支持 AES-128 解密")
+        throw TransferError(coreText("当前平台不支持 AES-128 解密"))
         #endif
     }
 }

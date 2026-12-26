@@ -14,7 +14,7 @@ extension DouyinParser {
     func parseUser(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let pageURL = Self.userPageURL(link.id)
         guard let extractor else {
-            throw VideoParseError(.unsupported, "当前环境无法加载抖音主页（需要 App 内置的网页内核）")
+            throw VideoParseError(.unsupported, coreMessage("当前环境无法加载抖音主页（需要 App 内置的网页内核）"))
         }
         let hook = ProfileCollectionJS.hookScript(urlMarker: "aweme/v1/web/aweme/post", handler: Self.userPostHandlerJS,
                                                   cardSelector: Self.userCardSelector)
@@ -23,11 +23,11 @@ extension DouyinParser {
                                           progressScript: ProfileCollectionJS.progressScript,
                                           extractScript: Self.userExtractJS, timeout: ProfileCollectionJS.extractorTimeout)
         guard let text = raw, let payload = JSON(text: text), payload["error"].string.isEmpty else {
-            throw VideoParseError(.blocked, "抖音主页加载失败（可能需要网页验证），请稍后重试")
+            throw VideoParseError(.blocked, coreMessage("抖音主页加载失败（可能需要网页验证），请稍后重试"))
         }
         let posts = Self.userPosts([payload])
         guard !posts.entries.isEmpty else {
-            throw VideoParseError(.notFound, "没有取到该抖音用户的作品（主页可能不公开、没有作品，或抖音要求验证）")
+            throw VideoParseError(.notFound, coreMessage("没有取到该抖音用户的作品（主页可能不公开、没有作品，或抖音要求验证）"))
         }
         var nickname = posts.nickname
         if nickname.isEmpty { nickname = Self.nickname(fromPageTitle: payload["pageTitle"].string) }
@@ -37,12 +37,12 @@ extension DouyinParser {
         if CollectionProgress.isStopRequested && posts.hasMore {
             notice = ProfileCollectionJS.stoppedNotice(posts.entries.count)
         } else if posts.entries.count >= ProfileCollectionJS.maxItems {
-            notice = "作品较多，只列出了前 \(posts.entries.count) 个"
+            notice = coreText("作品较多，只列出了前 %1$@ 个", "\(posts.entries.count)")
         } else if posts.hasMore || (!Self.isLoggedIn(cookie: cookie) && posts.entries.count <= Self.guestPageSize) {
             // 未登录时网页版常常只给第一页（约 18 个），还报「没有更多」
             notice = Self.isLoggedIn(cookie: cookie)
-                ? "只加载到前 \(posts.entries.count) 个作品（抖音要求验证或加载超时），可稍后重试"
-                : "未登录抖音时网页版通常只给第一页作品，到「我的」页登录抖音后可获取全部"
+                ? coreText("只加载到前 %1$@ 个作品（抖音要求验证或加载超时），可稍后重试", "\(posts.entries.count)")
+                : coreText("未登录抖音时网页版通常只给第一页作品，到「我的」页登录抖音后可获取全部")
         }
         return VideoParseResult(platform: platform, title: title, author: nickname, cover: posts.entries.first?.cover ?? "",
                                 url: pageURL, notice: notice, entries: posts.entries)

@@ -119,6 +119,28 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
+def run_swift_tests(arguments):
+    import os
+    import subprocess
+    import threading
+
+    with Server(("127.0.0.1", 0), Handler) as server:
+        address = f"http://127.0.0.1:{server.server_port}"
+        environment = {**os.environ, "CLOUDN_TEST_SERVER": address}
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        print(f"Cloudn test fixture listening at {address}", flush=True)
+        try:
+            return subprocess.call(["swift", "test", *arguments], env=environment)
+        finally:
+            server.shutdown()
+            worker.join()
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--swift-test"]:
+        sys.exit(run_swift_tests(sys.argv[2:]))
+
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    Server(("127.0.0.1", port), Handler).serve_forever()
+    with Server(("127.0.0.1", port), Handler) as server:
+        server.serve_forever()

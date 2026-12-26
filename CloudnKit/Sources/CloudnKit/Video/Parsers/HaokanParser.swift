@@ -11,16 +11,16 @@ struct HaokanParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let vid = link.id
-        guard !vid.isEmpty else { throw VideoParseError(.unsupported, "无法识别好看视频链接") }
-        let payload = try await VideoHTTP.getJSON("https://haokan.baidu.com/v?_format=json&vid=\(vid)", headers: headers, what: "好看视频")
+        guard !vid.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法识别好看视频链接")) }
+        let payload = try await VideoHTTP.getJSON("https://haokan.baidu.com/v?_format=json&vid=\(vid)", headers: headers, what: coreText("好看视频"))
         if payload["errno"].int != 0 {
             let message = payload["error"].string
-            throw VideoParseError(.notFound, "好看视频返回错误：\(message.isEmpty ? "未知错误" : message)")
+            throw VideoParseError(.notFound, coreMessage("好看视频返回错误：%1$@", "\(message.isEmpty ? coreText("未知错误") : message)"))
         }
         let meta = payload["data"]["apiData"]["curVideoMeta"]
         let variants = meta.isObject ? Self.variants(meta) : []
         guard !variants.isEmpty else {
-            throw VideoParseError(.notFound, "好看视频没有返回该作品的播放地址（可能已删除）")
+            throw VideoParseError(.notFound, coreMessage("好看视频没有返回该作品的播放地址（可能已删除）"))
         }
         let title = meta["title"].string
         let base = FileNames.base(title, fallback: "haokan_\(vid)")

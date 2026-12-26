@@ -25,14 +25,14 @@ struct VimeoParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let id = link.id.isEmpty ? (Self.videoID(from: link.url) ?? "") : link.id
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法从链接中识别 Vimeo 视频 ID") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法从链接中识别 Vimeo 视频 ID")) }
         let hash = Self.unlistedHash(from: link.url)
 
         let config = try await fetchConfig(id: id, hash: hash)
         try Self.checkConfig(config)
         let streams = Self.streams(config)
         guard !streams.isEmpty else {
-            throw VideoParseError(.unsupported, "这个 Vimeo 视频没有可下载的播放地址（可能是直播或付费内容）")
+            throw VideoParseError(.unsupported, coreMessage("这个 Vimeo 视频没有可下载的播放地址（可能是直播或付费内容）"))
         }
 
         let video = config["video"]
@@ -63,18 +63,18 @@ struct VimeoParser: VideoParser {
             return json
         }
         switch max(r.status, page.status) {
-        case 404, 410: throw VideoParseError(.notFound, "Vimeo 视频不存在或已删除")
+        case 404, 410: throw VideoParseError(.notFound, coreMessage("Vimeo 视频不存在或已删除"))
         case 401, 403:
             if hash.isEmpty {
-                throw VideoParseError(.unknown, "Vimeo 拒绝了请求（HTTP \(max(r.status, page.status))）：如果是不公开视频，请复制带哈希的完整分享链接")
+                throw VideoParseError(.unknown, coreMessage("Vimeo 拒绝了请求（HTTP %1$@）：如果是不公开视频，请复制带哈希的完整分享链接", "\(max(r.status, page.status))"))
             }
-            throw VideoParseError(.blocked, "Vimeo 拒绝了请求（HTTP \(max(r.status, page.status))），所在网络的 IP 可能被限制")
-        case 429: throw VideoParseError(.blocked, "Vimeo 请求过于频繁（HTTP 429），请稍后重试")
-        default: throw VideoParseError(.unknown, "Vimeo 播放器配置获取失败（HTTP \(r.status)）")
+            throw VideoParseError(.blocked, coreMessage("Vimeo 拒绝了请求（HTTP %1$@），所在网络的 IP 可能被限制", "\(max(r.status, page.status))"))
+        case 429: throw VideoParseError(.blocked, coreMessage("Vimeo 请求过于频繁（HTTP 429），请稍后重试"))
+        default: throw VideoParseError(.unknown, coreMessage("Vimeo 播放器配置获取失败（HTTP %1$@）", "\(r.status)"))
         }
     }
 
-    static let privacyError = VideoParseError(.unsupported, "该 Vimeo 视频设置了隐私限制，只能在作者指定的网站内嵌播放，无法直接下载")
+    static let privacyError = VideoParseError(.unsupported, coreMessage("该 Vimeo 视频设置了隐私限制，只能在作者指定的网站内嵌播放，无法直接下载"))
 
     // MARK: 纯逻辑
 
@@ -116,17 +116,17 @@ struct VimeoParser: VideoParser {
     /// 配置里的错误状态：view 4 = 需要密码，其余带 message 的按原文提示
     static func checkConfig(_ config: JSON) throws {
         switch config["view"].int {
-        case 4: throw VideoParseError(.unsupported, "这个 Vimeo 视频设置了密码，暂不支持")
+        case 4: throw VideoParseError(.unsupported, coreMessage("这个 Vimeo 视频设置了密码，暂不支持"))
         default: break
         }
         if !config["video"].isObject {
             let message = config["message"].string
             if !message.isEmpty { throw VideoParseError(.unknown, "Vimeo：\(message)") }
-            throw VideoParseError(.unknown, "Vimeo 播放器配置里没有视频信息")
+            throw VideoParseError(.unknown, coreMessage("Vimeo 播放器配置里没有视频信息"))
         }
         let liveStatus = config["video"]["live_event"]["status"].string
         if liveStatus == "started" || liveStatus == "pending" || liveStatus == "active" {
-            throw VideoParseError(.unsupported, "暂不支持下载 Vimeo 直播")
+            throw VideoParseError(.unsupported, coreMessage("暂不支持下载 Vimeo 直播"))
         }
     }
 

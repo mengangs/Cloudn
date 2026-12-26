@@ -21,31 +21,31 @@ extension QuarkFamilyResolver: DriveOfflineDownloader {
     public var offlineSchemes: [String] { config.platform == .quark ? ["magnet:", "http", "ftp:"] : [] }
     public var offlineNote: String {
         config.platform == .quark
-            ? "支持磁力与网址链接（夸克非公开接口）。次数与速度受夸克会员限制；资源在夸克服务器上没有缓存时可能很快失败"
-            : "UC 网盘暂不支持离线下载"
+            ? coreText("支持磁力与网址链接（夸克非公开接口）。次数与速度受夸克会员限制；资源在夸克服务器上没有缓存时可能很快失败")
+            : coreText("UC 网盘暂不支持离线下载")
     }
 
     public func addOfflineTask(_ url: String, to folderId: String) async throws -> String? {
-        guard config.platform == .quark else { throw CloudnError("UC 网盘暂不支持离线下载") }
+        guard config.platform == .quark else { throw CloudnError(coreMessage("UC 网盘暂不支持离线下载")) }
         let link = url.trimmed
-        guard !link.isEmpty else { throw CloudnError("链接无效") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("链接无效")) }
         guard let cookie = await freshCookie() else { throw config.platform.loginRequired }
         var parsed = JSON(nil)
         for attempt in 0..<4 {
             parsed = try await offlineRequest("/offline/download/parse", query: "&api_ver=2", wg: Self.offlineParseBody(url: link),
-                                              cookie: cookie, fallback: "链接解析失败")
+                                              cookie: cookie, fallback: coreText("链接解析失败"))
             if parsed["finished"].bool || attempt == 3 { break }
             try await Task.sleep(nanoseconds: 2_000_000_000)
         }
-        guard parsed["finished"].bool else { throw CloudnError("夸克仍在解析链接，请稍后再试") }
+        guard parsed["finished"].bool else { throw CloudnError(coreMessage("夸克仍在解析链接，请稍后再试")) }
         let token = parsed["token"].string
-        guard !token.isEmpty else { throw CloudnError("链接解析失败") }
+        guard !token.isEmpty else { throw CloudnError(coreMessage("链接解析失败")) }
         let files = Self.selectedFileNumbers(parsed["files"].array)
         let submitted = try await offlineRequest("/offline/download/submit", query: "",
                                                  wg: Self.offlineSubmitBody(token: token, pdirFid: folderId.nilIfBlank ?? "0", files: files),
-                                                 cookie: cookie, fallback: "提交离线任务失败")
+                                                 cookie: cookie, fallback: coreText("提交离线任务失败"))
         let taskId = submitted["task_id"].string
-        guard !taskId.isEmpty else { throw CloudnError("提交离线任务失败") }
+        guard !taskId.isEmpty else { throw CloudnError(coreMessage("提交离线任务失败")) }
         await Self.recent.add(taskId)
         return parsed["title"].string.nilIfBlank ?? (parsed["files"].array.count == 1 ? parsed["files"][0]["file_name"].string.nilIfBlank : nil)
     }
@@ -57,7 +57,7 @@ extension QuarkFamilyResolver: DriveOfflineDownloader {
         var listError: Error?
         do {
             let data = try await offlineRequest("/task/current/list", query: "&task_type=5&status=0,1,2,3,4", wg: nil, method: "GET",
-                                                cookie: cookie, fallback: "获取离线任务失败")
+                                                cookie: cookie, fallback: coreText("获取离线任务失败"))
             tasks = Self.parseOfflineTasks(data)
         } catch {
             listError = error
@@ -66,7 +66,7 @@ extension QuarkFamilyResolver: DriveOfflineDownloader {
         var seen = Set(tasks.map(\.id))
         for id in await Self.recent.ids where !seen.contains(id) {
             guard let data = try? await offlineRequest("/task", query: "&task_id=\(id.formEncoded)", wg: nil, method: "GET",
-                                                       cookie: cookie, fallback: "查询离线任务失败"),
+                                                       cookie: cookie, fallback: coreText("查询离线任务失败")),
                   let task = Self.parseOfflineTask(data) else { continue }
             tasks.append(task)
             seen.insert(id)
@@ -80,7 +80,7 @@ extension QuarkFamilyResolver: DriveOfflineDownloader {
         guard let cookie = await freshCookie() else { throw config.platform.loginRequired }
         do {
             _ = try await offlineRequest("/task/status", query: "", plain: Self.taskStatusBody(ids: ids, opType: 0),
-                                         cookie: cookie, fallback: "删除离线任务失败")
+                                         cookie: cookie, fallback: coreText("删除离线任务失败"))
         } catch let error as CloudnError where error.code == 23004 {
             // 任务已不存在
         }
@@ -105,7 +105,7 @@ extension QuarkFamilyResolver: DriveOfflineDownloader {
         let r = try await client.send(HTTPRequest(url: Self.offlineBase + path + "?pr=ucpro&fr=pc" + query, method: method,
                                                   headers: headers, body: body))
         let json = Self.decodeOfflineResponse(r)
-        guard let json, json.isObject else { throw CloudnError("夸克响应解析失败（HTTP \(r.status)）") }
+        guard let json, json.isObject else { throw CloudnError(coreMessage("夸克响应解析失败（HTTP %1$@）", "\(r.status)")) }
         try Self.checkOffline(json, status: r.status, fallback: fallback)
         return json["data"].isNull ? json : json["data"]
     }
@@ -180,8 +180,8 @@ extension QuarkFamilyResolver: DriveOfflineDownloader {
         let state: OfflineTaskState
         switch t["status"].int {
         case 2: state = .done
-        case 3: state = .failed(t.string("message", "err_msg").nilIfBlank ?? "离线下载失败")
-        case 4: state = .failed("任务已取消")
+        case 3: state = .failed(t.string("message", "err_msg").nilIfBlank ?? coreText("离线下载失败"))
+        case 4: state = .failed(coreText("任务已取消"))
         case 1: state = .running
         default: state = .waiting
         }
@@ -205,16 +205,16 @@ extension QuarkFamilyResolver: DriveOfflineDownloader {
 
     static func offlineMessage(_ code: Int) -> String? {
         switch code {
-        case 31001, 31004, 43004: return "夸克登录已失效，请到「我的」页重新登录"
-        case 32005, 32006, 32018, 32022: return "离线次数已用完，需要会员"
-        case 25005: return "链接无效"
-        case 14014, 14016, 22001: return "资源受限，无法离线下载"
-        case 32003: return "网盘空间不足"
-        case 32004, 25003, 25004: return "文件过大，需要会员"
-        case 32007: return "该任务已存在"
-        case 15000: return "夸克服务繁忙，请稍后再试"
-        case 31007: return "夸克请求校验失败，接口可能已变更"
-        case 14013: return "任务不存在"
+        case 31001, 31004, 43004: return coreText("夸克登录已失效，请到「我的」页重新登录")
+        case 32005, 32006, 32018, 32022: return coreText("离线次数已用完，需要会员")
+        case 25005: return coreText("链接无效")
+        case 14014, 14016, 22001: return coreText("资源受限，无法离线下载")
+        case 32003: return coreText("网盘空间不足")
+        case 32004, 25003, 25004: return coreText("文件过大，需要会员")
+        case 32007: return coreText("该任务已存在")
+        case 15000: return coreText("夸克服务繁忙，请稍后再试")
+        case 31007: return coreText("夸克请求校验失败，接口可能已变更")
+        case 14013: return coreText("任务不存在")
         default: return nil
         }
     }

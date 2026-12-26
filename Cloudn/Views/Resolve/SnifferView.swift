@@ -19,12 +19,12 @@ struct SniffedMedia: Identifiable, Equatable {
 
     /// 列表里显示的一行说明：清晰度 · 大小 · 时长
     var detail: String {
-        guard let info else { return probing ? "正在获取大小…" : "大小未知" }
+        guard let info else { return probing ? l10n("正在获取大小…") : l10n("大小未知") }
         var parts: [String] = []
         if info.height > 0 { parts.append("\(info.height)p") }
-        if let size = info.size { parts.append((info.estimated ? "约 " : "") + ByteFormat.string(size)) }
+        if let size = info.size { parts.append((info.estimated ? l10n("约 ") : "") + ByteFormat.string(size)) }
         if let d = info.duration { parts.append(Self.clock(d)) }
-        return parts.isEmpty ? "大小未知" : parts.joined(separator: " · ")
+        return parts.isEmpty ? l10n("大小未知") : parts.joined(separator: " · ")
     }
 
     var isPreview: Bool { info?.looksLikePreview ?? false }
@@ -40,9 +40,9 @@ struct SniffedMedia: Identifiable, Equatable {
 
     var label: String {
         switch kind {
-        case .hls: return "m3u8 视频流"
-        case .video: return "视频"
-        case .audio: return "音频"
+        case .hls: return l10n("m3u8 视频流")
+        case .video: return l10n("视频")
+        case .audio: return l10n("音频")
         }
     }
 
@@ -87,26 +87,26 @@ struct SnifferView: View {
                         bottomBar
                     }
                 }
-                .navigationTitle(browser.title.isEmpty ? "网页嗅探" : browser.title)
+                .navigationTitle(browser.title.isEmpty ? l10n("网页嗅探") : browser.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("关闭") { dismiss() }
+                        Button(l10n("关闭")) { dismiss() }
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
-                            Button { browser.retry() } label: { Label("刷新", glyph: .refresh) }
+                            Button { browser.retry() } label: { Label(l10n("刷新"), glyph: .refresh) }
                             Button {
                                 Clipboard.copy(browser.currentURL)
-                                app.show("已复制网页地址")
-                            } label: { Label("复制网页地址", glyph: .link) }
+                                app.show(l10n("已复制网页地址"))
+                            } label: { Label(l10n("复制网页地址"), glyph: .link) }
                             if let url = URL(string: browser.currentURL) {
-                                Button { UIApplication.shared.open(url) } label: { Label("在 Safari 中打开", glyph: .share) }
+                                Button { UIApplication.shared.open(url) } label: { Label(l10n("在 Safari 中打开"), glyph: .share) }
                             }
                         } label: {
                             IconView(.more, size: 20).foregroundStyle(Color.ink)
                         }
-                        .accessibilityLabel("更多")
+                        .accessibilityLabel(l10n("更多"))
                     }
                 }
                 .sheet(isPresented: $browser.showingList) { mediaList.presentationDetents([.medium, .large]) }
@@ -122,7 +122,7 @@ struct SnifferView: View {
     private func loadErrorCard(_ message: String) -> some View {
         ZStack {
             Color.paper.ignoresSafeArea()
-            EmptyStateCard(icon: .warning, title: "网页打开失败", detail: message, actionTitle: "重试") { browser.retry() }
+            EmptyStateCard(icon: .warning, title: l10n("网页打开失败"), detail: message, actionTitle: l10n("重试")) { browser.retry() }
                 .padding(.horizontal, 24)
         }
     }
@@ -135,17 +135,17 @@ struct SnifferView: View {
                 Image(systemName: browser.recording ? "record.circle.fill" : "record.circle")
                     .foregroundStyle(browser.recording ? Color.red : Color.clayInk)
                 if browser.recording {
-                    Text("正在录制 · " + ByteFormat.string(browser.recordedBytes))
+                    Text(l10n("正在录制 · ") + ByteFormat.string(browser.recordedBytes))
                         .font(.subheadline.weight(.medium))
                         .monospacedDigit()
                         .foregroundStyle(Color.ink)
                 } else {
-                    Text("检测到 MSE 视频流（可录制）")
+                    Text(l10n("检测到 MSE 视频流（可录制）"))
                         .font(.subheadline)
                         .foregroundStyle(Color.ink)
                 }
                 Spacer(minLength: 8)
-                Text(browser.recording ? "停止录制" : "录制视频流")
+                Text(browser.recording ? l10n("停止录制") : l10n("录制视频流"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.clayInk)
             }
@@ -164,18 +164,18 @@ struct SnifferView: View {
                     recorderStatus
                 }
                 Section {
-                    tip("1", "点「开始录制」后回到网页，从头播放到结尾。已播过一段的，先刷新网页，否则开头录不到。")
-                    tip("2", "只录网页实际加载的内容，拖动跳过的部分录不到。")
-                    tip("3", "可用播放器倍速加快录制，中途尽量别切清晰度。")
-                    tip("4", "播完点「停止并保存」，视频会出现在下载列表。单次最多 2 GB。")
+                    tip("1", l10n("点「开始录制」后回到网页，从头播放到结尾。已播过一段的，先刷新网页，否则开头录不到。"))
+                    tip("2", l10n("只录网页实际加载的内容，拖动跳过的部分录不到。"))
+                    tip("3", l10n("可用播放器倍速加快录制，中途尽量别切清晰度。"))
+                    tip("4", l10n("播完点「停止并保存」，视频会出现在下载列表。单次最多 2 GB。"))
                 } header: {
-                    Text("怎么录")
+                    Text(l10n("怎么录"))
                 } footer: {
-                    Text("该网站分段播放（MSE），没有可直接下载的地址，只能边播边录。录制时可关闭此面板。")
+                    Text(l10n("该网站分段播放（MSE），没有可直接下载的地址，只能边播边录。录制时可关闭此面板。"))
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { recorderButtons }
-            .navigationTitle("录制视频流")
+            .navigationTitle(l10n("录制视频流"))
             .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -185,30 +185,30 @@ struct SnifferView: View {
             if browser.savingRecording {
                 HStack(spacing: 8) {
                     Spinner(size: 14)
-                    Text("正在保存…").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                    Text(l10n("正在保存…")).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
                 }
             } else if browser.recording {
                 HStack(spacing: 6) {
                     Image(systemName: "record.circle.fill").foregroundStyle(Color.red)
-                    Text("已录制 " + ByteFormat.string(browser.recordedBytes))
+                    Text(l10n("已录制 ") + ByteFormat.string(browser.recordedBytes))
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(Color.ink)
                     if browser.recordedTracks > 0 {
-                        Text("· \(browser.recordedTracks) 条轨道").font(.subheadline).foregroundStyle(Color.ink2)
+                        Text(l10n("· %1$@ 条轨道", "\(browser.recordedTracks)")).font(.subheadline).foregroundStyle(Color.ink2)
                     }
                 }
                 if browser.recordCapped {
-                    Text("已达到 2 GB 上限，后面的内容不再录制，请停止并保存。")
+                    Text(l10n("已达到 2 GB 上限，后面的内容不再录制，请停止并保存。"))
                         .font(.footnote)
                         .foregroundStyle(Color.clayInk)
                 } else if browser.recordedBytes == 0 {
-                    Text("还没有数据：请在网页里播放视频。")
+                    Text(l10n("还没有数据：请在网页里播放视频。"))
                         .font(.footnote)
                         .foregroundStyle(Color.ink2)
                 }
             } else {
-                Text("检测到 MSE 视频流").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                Text(l10n("检测到 MSE 视频流")).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
                 if !browser.mseSummary.isEmpty {
                     Text(browser.mseSummary).font(.monoSmall).foregroundStyle(Color.ink3).lineLimit(3)
                 }
@@ -227,21 +227,21 @@ struct SnifferView: View {
     private var recorderButtons: some View {
         HStack(spacing: 12) {
             if browser.recording {
-                Button("放弃") {
+                Button(l10n("放弃")) {
                     browser.cancelRecording()
-                    app.show("已放弃录制")
+                    app.show(l10n("已放弃录制"))
                 }
                 .buttonStyle(PillButtonStyle(kind: .secondary, height: 44))
                 // 宽度放在标签里，胶囊才会撑满（放在按钮外面撑不开）
-                Button { saveRecording() } label: { Text("停止并保存").frame(maxWidth: .infinity) }
+                Button { saveRecording() } label: { Text(l10n("停止并保存")).frame(maxWidth: .infinity) }
                     .buttonStyle(PillButtonStyle(kind: .primary, height: 44))
             } else {
                 Button {
                     browser.startRecording()
                     browser.showingRecorder = false
-                    app.show("开始录制：请在网页里播放视频")
+                    app.show(l10n("开始录制：请在网页里播放视频"))
                 } label: {
-                    Text("开始录制").frame(maxWidth: .infinity)
+                    Text(l10n("开始录制")).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PillButtonStyle(kind: .primary, height: 44))
                 .disabled(browser.savingRecording)
@@ -270,15 +270,15 @@ struct SnifferView: View {
         HStack(spacing: 18) {
             Button { browser.webView.goBack() } label: { Image(systemName: "chevron.left") }
                 .disabled(!browser.canGoBack)
-                .accessibilityLabel("后退")
+                .accessibilityLabel(l10n("后退"))
             Button { browser.webView.goForward() } label: { Image(systemName: "chevron.right") }
                 .disabled(!browser.canGoForward)
-                .accessibilityLabel("前进")
+                .accessibilityLabel(l10n("前进"))
             Spacer()
             Button { browser.showingList = true } label: {
                 HStack(spacing: 6) {
                     if browser.loading { Spinner(size: 14) }
-                    Text(browser.medias.isEmpty ? (browser.loading ? "正在查找视频…" : "播放后自动抓取") : "发现 \(browser.medias.count) 个媒体")
+                    Text(browser.medias.isEmpty ? (browser.loading ? l10n("正在查找视频…") : l10n("播放后自动抓取")) : l10n("发现 %1$@ 个媒体", "\(browser.medias.count)"))
                 }
             }
             .buttonStyle(PillButtonStyle(kind: browser.medias.isEmpty ? .secondary : .primary, height: 36))
@@ -300,19 +300,19 @@ struct SnifferView: View {
                     // 最长的那条通常是正片：标「推荐」
                     ForEach(main) { mediaRow($0, recommended: sorted.count > 1 && $0.id == main.first?.id) }
                 } footer: {
-                    Text("按时长排序，最长的通常是正片。没找到就先在网页里点播放。")
+                    Text(l10n("按时长排序，最长的通常是正片。没找到就先在网页里点播放。"))
                 }
                 if !previews.isEmpty {
                     Section {
                         ForEach(previews) { mediaRow($0, recommended: false) }
                     } header: {
-                        Text("可能是预览片段或广告")
+                        Text(l10n("可能是预览片段或广告"))
                     } footer: {
-                        Text("不到 30 秒或很小的视频，多半是预览或广告。")
+                        Text(l10n("不到 30 秒或很小的视频，多半是预览或广告。"))
                     }
                 }
             }
-            .navigationTitle("发现的媒体")
+            .navigationTitle(l10n("发现的媒体"))
             .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -327,7 +327,7 @@ struct SnifferView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(media.label).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
                             if recommended {
-                                Text("推荐")
+                                Text(l10n("推荐"))
                                     .font(.caption2.weight(.semibold))
                                     .foregroundStyle(Color.clayInk)
                                     .padding(.horizontal, 6)
@@ -350,14 +350,14 @@ struct SnifferView: View {
         .contextMenu {
             Button {
                 Clipboard.copy(media.url)
-                app.show("已复制地址")
-            } label: { Label("复制地址", glyph: .link) }
+                app.show(l10n("已复制地址"))
+            } label: { Label(l10n("复制地址"), glyph: .link) }
         }
     }
 
     private func download(_ media: SniffedMedia) {
         if app.downloads.items.contains(where: { $0.request.url == media.url && $0.status != .failed }) {
-            app.show("已在下载列表中")
+            app.show(l10n("已在下载列表中"))
             return
         }
         guard enqueuing.insert(media.url).inserted else { return }
@@ -376,7 +376,7 @@ struct SnifferView: View {
                 request = DownloadRequest(url: media.url, headers: headers, fileName: name, kind: .file, source: "网页嗅探")
             }
             app.downloads.enqueue(request)
-            app.show("已加入下载")
+            app.show(l10n("已加入下载"))
         }
     }
 }
@@ -428,7 +428,7 @@ final class SnifferBrowser: NSObject, WKNavigationDelegate, WKScriptMessageHandl
         var kinds: [String] = []
         for mime in mseTracks.values {
             let base = mime.split(separator: ";").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? mime
-            let name = base.isEmpty ? "未知格式" : base
+            let name = base.isEmpty ? l10n("未知格式") : base
             if !kinds.contains(name) { kinds.append(name) }
         }
         return kinds.sorted().joined(separator: "、")
@@ -626,7 +626,7 @@ final class SnifferBrowser: NSObject, WKNavigationDelegate, WKScriptMessageHandl
 
     /// 停止录制并存入下载列表，返回给用户看的结果说明
     func stopRecording(into downloads: DownloadStore) async throws -> String {
-        guard recording, let recorder else { throw CloudnError("当前没有在录制") }
+        guard recording, let recorder else { throw CloudnError(l10n("当前没有在录制")) }
         setRecordFlag(0)
         recording = false
         savingRecording = true

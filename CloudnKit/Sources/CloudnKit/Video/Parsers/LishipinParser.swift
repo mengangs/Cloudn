@@ -14,20 +14,20 @@ struct LishipinParser: VideoParser {
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
         let id = link.id
-        guard !id.isEmpty else { throw VideoParseError(.unsupported, "无法识别梨视频链接") }
+        guard !id.isEmpty else { throw VideoParseError(.unsupported, coreMessage("无法识别梨视频链接")) }
         let pageURL = "https://www.pearvideo.com/video_\(id)"
-        let html = (try? await VideoHTTP.getText(pageURL, headers: headers, what: "梨视频作品页")) ?? ""
+        let html = (try? await VideoHTTP.getText(pageURL, headers: headers, what: coreText("梨视频作品页"))) ?? ""
 
         var variants = Self.pageVariants(html)
         var videoURL = variants.first?.url ?? ""
         if videoURL.isEmpty {
             let api = "https://www.pearvideo.com/videoStatus.jsp?contId=\(id)&mrd=\(Double.random(in: 0..<1))"
             let apiHeaders = ["User-Agent": VideoHTTP.uaChrome, "Referer": "https://www.pearvideo.com/detail_\(id)"]
-            let payload = try await VideoHTTP.getJSON(api, headers: apiHeaders, what: "梨视频")
+            let payload = try await VideoHTTP.getJSON(api, headers: apiHeaders, what: coreText("梨视频"))
             videoURL = Self.statusVideoURL(payload, id: id) ?? ""
             if videoURL.isEmpty {
                 let msg = payload["resultMsg"].string
-                throw VideoParseError(.notFound, "梨视频没有返回播放地址\(msg.isEmpty ? "（作品可能已下线）" : "：\(msg)")")
+                throw VideoParseError(.notFound, coreMessage("梨视频没有返回播放地址%1$@", "\(msg.isEmpty ? coreText("（作品可能已下线）") : "：\(msg)")"))
             }
             variants = [DomesticVariant(url: videoURL, label: "")]
         }

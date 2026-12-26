@@ -17,7 +17,7 @@ public final class DropboxResolver: ShareResolver, @unchecked Sendable {
     /// 只有一个条目的分享（单文件 / 未登录时打包的文件夹）根目录标记
     static let singleRoot = "#single"
     static let rootFileId = "#root"
-    static let expired = CloudnError("Dropbox 登录已失效，请到「我的」页重新登录", code: 401)
+    static let expired = CloudnError(coreMessage("Dropbox 登录已失效，请到「我的」页重新登录"), code: 401)
 
     let credentials: CredentialStore
     let client: HTTPClient
@@ -167,27 +167,27 @@ public final class DropboxResolver: ShareResolver, @unchecked Sendable {
         let summary = json?["error_summary"].string ?? ""
         func has(_ key: String) -> Bool { summary.contains(key) }
         if status == 401 { return expired }
-        if status == 429 || has("too_many_requests") || has("too_many_write_operations") { return CloudnError("Dropbox 请求太频繁，请稍后再试") }
-        if status >= 500 { return CloudnError("Dropbox 暂时不可用（HTTP \(status)），请稍后重试") }
-        if has("missing_scope") { return CloudnError("Dropbox 授权缺少所需权限，请重新登录") }
-        if has("shared_link_not_found") { return CloudnError("Dropbox 分享不存在或已失效") }
-        if has("invalid_password") || has("password_required") { return CloudnError("Dropbox 分享密码错误") }
-        if has("shared_link_access_denied") { return CloudnError("无法访问这个 Dropbox 分享：可能需要密码，或仅限指定的人访问") }
-        if has("email_not_verified") { return CloudnError("请先验证 Dropbox 账号的邮箱") }
-        if has("settings_error") || has("not_authorized") { return CloudnError("设置分享密码或有效期需要 Dropbox 付费账号") }
-        if has("insufficient_space") { return CloudnError("Dropbox 空间不足") }
-        if has("too_many_files") || has("too_large") { return CloudnError("文件夹太大或文件太多，Dropbox 无法打包下载") }
-        if has("conflict") { return CloudnError("目标位置已有同名文件或文件夹") }
-        if has("disallowed_name") { return CloudnError("Dropbox 不允许这个文件名") }
-        if has("malformed_path") { return CloudnError("Dropbox 路径格式不对") }
-        if has("not_found") { return CloudnError("文件不存在或已被删除") }
-        if has("cant_move_folder_into_itself") || has("cant_nest_shared_folder") { return CloudnError("不能移动到这个位置") }
-        if status == 403 { return CloudnError("Dropbox 拒绝了这个操作（没有权限）", code: 403) }
+        if status == 429 || has("too_many_requests") || has("too_many_write_operations") { return CloudnError(coreMessage("Dropbox 请求太频繁，请稍后再试")) }
+        if status >= 500 { return CloudnError(coreMessage("Dropbox 暂时不可用（HTTP %1$@），请稍后重试", "\(status)")) }
+        if has("missing_scope") { return CloudnError(coreMessage("Dropbox 授权缺少所需权限，请重新登录")) }
+        if has("shared_link_not_found") { return CloudnError(coreMessage("Dropbox 分享不存在或已失效")) }
+        if has("invalid_password") || has("password_required") { return CloudnError(coreMessage("Dropbox 分享密码错误")) }
+        if has("shared_link_access_denied") { return CloudnError(coreMessage("无法访问这个 Dropbox 分享：可能需要密码，或仅限指定的人访问")) }
+        if has("email_not_verified") { return CloudnError(coreMessage("请先验证 Dropbox 账号的邮箱")) }
+        if has("settings_error") || has("not_authorized") { return CloudnError(coreMessage("设置分享密码或有效期需要 Dropbox 付费账号")) }
+        if has("insufficient_space") { return CloudnError(coreMessage("Dropbox 空间不足")) }
+        if has("too_many_files") || has("too_large") { return CloudnError(coreMessage("文件夹太大或文件太多，Dropbox 无法打包下载")) }
+        if has("conflict") { return CloudnError(coreMessage("目标位置已有同名文件或文件夹")) }
+        if has("disallowed_name") { return CloudnError(coreMessage("Dropbox 不允许这个文件名")) }
+        if has("malformed_path") { return CloudnError(coreMessage("Dropbox 路径格式不对")) }
+        if has("not_found") { return CloudnError(coreMessage("文件不存在或已被删除")) }
+        if has("cant_move_folder_into_itself") || has("cant_nest_shared_folder") { return CloudnError(coreMessage("不能移动到这个位置")) }
+        if status == 403 { return CloudnError(coreMessage("Dropbox 拒绝了这个操作（没有权限）"), code: 403) }
         if status == 400 {
             let detail = text.trimmed.prefix(100)
-            return CloudnError(detail.isEmpty ? "Dropbox 请求有误（HTTP 400）" : "Dropbox 请求有误：\(detail)")
+            return CloudnError(detail.isEmpty ? coreText("Dropbox 请求有误（HTTP 400）") : coreText("Dropbox 请求有误：%1$@", "\(detail)"))
         }
-        return CloudnError("Dropbox：\(summary.nilIfBlank ?? "请求失败（HTTP \(status)）")")
+        return CloudnError(coreMessage("Dropbox：%1$@", "\(summary.nilIfBlank ?? coreText("请求失败（HTTP %1$@）", "\(status)"))"))
     }
 
     // MARK: 条目
@@ -230,7 +230,7 @@ public final class DropboxResolver: ShareResolver, @unchecked Sendable {
     // MARK: ShareResolver
 
     public func openSession(_ share: ParsedShare, pwd: String?) async throws -> ShareSession {
-        guard let link = Self.parseLink(share.url) ?? Self.parseLink(share.shareId) else { throw CloudnError("无法识别的 Dropbox 链接") }
+        guard let link = Self.parseLink(share.url) ?? Self.parseLink(share.shareId) else { throw CloudnError(coreMessage("无法识别的 Dropbox 链接")) }
         let password = (pwd ?? share.pwd ?? "").trimmed
         if (try? await accessToken()) != nil {
             do {
@@ -239,7 +239,7 @@ public final class DropboxResolver: ShareResolver, @unchecked Sendable {
                 // 登录失效：公开链接仍可免登录下载
             }
         }
-        guard password.isEmpty else { throw CloudnError("带密码的 Dropbox 分享需要先到「我的」页登录 Dropbox") }
+        guard password.isEmpty else { throw CloudnError(coreMessage("带密码的 Dropbox 分享需要先到「我的」页登录 Dropbox")) }
         return try await openAnonymous(link)
     }
 
@@ -260,7 +260,7 @@ public final class DropboxResolver: ShareResolver, @unchecked Sendable {
         if file.token.hasPrefix("http") {
             return DownloadLink(fileName: file.name, url: file.token, size: file.size, headers: ["User-Agent": Self.ua])
         }
-        guard !file.isDirectory else { throw CloudnError("文件夹无法直接下载") }
+        guard !file.isDirectory else { throw CloudnError(coreMessage("文件夹无法直接下载")) }
         guard let token = try await accessToken() else { throw SharePlatform.dropbox.loginRequired }
         // 下载类接口也支持 GET + Range；参数放 Dropbox-API-Arg 头
         return DownloadLink(fileName: file.name, url: Self.content + "/sharing/get_shared_link_file", size: file.size,
@@ -303,7 +303,7 @@ public final class DropboxResolver: ShareResolver, @unchecked Sendable {
         if link.isFolder {
             var name = "Dropbox 分享.zip"
             if let r = try? await client.send(HTTPRequest(url: direct, method: "HEAD", headers: [("User-Agent", Self.ua)], timeout: 15)) {
-                if r.status == 404 { throw CloudnError("Dropbox 分享不存在或已失效") }
+                if r.status == 404 { throw CloudnError(coreMessage("Dropbox 分享不存在或已失效")) }
                 if let n = GoogleDriveResolver.fileName(fromDisposition: r.header("Content-Disposition") ?? "") { name = n }
             }
             file = ShareFile(fid: Self.rootFileId, name: name, size: 0, isDirectory: false, parentId: Self.singleRoot, token: direct)
@@ -320,15 +320,15 @@ public final class DropboxResolver: ShareResolver, @unchecked Sendable {
 
     /// dl=1 没有拿到文件：网页（密码页 / 登录页 / 已删除）或 HTTP 错误
     static func anonymousError(_ r: HTTPResponse) -> CloudnError? {
-        if r.status == 404 || r.status == 410 { return CloudnError("Dropbox 分享不存在或已失效") }
-        if r.status == 429 || r.status == 460 { return CloudnError("这个 Dropbox 分享流量超限，暂时不能下载") }
+        if r.status == 404 || r.status == 410 { return CloudnError(coreMessage("Dropbox 分享不存在或已失效")) }
+        if r.status == 429 || r.status == 460 { return CloudnError(coreMessage("这个 Dropbox 分享流量超限，暂时不能下载")) }
         if r.status == 416 { return nil }
         let type = (r.header("Content-Type") ?? "").lowercased()
         if type.contains("text/html") || !(200..<300).contains(r.status) {
             if r.url.contains("/password") || r.text.contains("password") && r.text.contains("shared_link") {
-                return CloudnError("这个 Dropbox 分享设置了密码，请先到「我的」页登录 Dropbox，再输入密码")
+                return CloudnError(coreMessage("这个 Dropbox 分享设置了密码，请先到「我的」页登录 Dropbox，再输入密码"))
             }
-            return CloudnError("Dropbox 没有返回文件：分享可能已失效、设置了密码或仅限指定的人访问（登录 Dropbox 后可再试）")
+            return CloudnError(coreMessage("Dropbox 没有返回文件：分享可能已失效、设置了密码或仅限指定的人访问（登录 Dropbox 后可再试）"))
         }
         return nil
     }
@@ -359,7 +359,7 @@ extension DropboxResolver: DriveManager {
         }
         let json = try await rpc("files/get_temporary_link", ["path": file.fid])
         let link = json["link"].string
-        guard !link.isEmpty else { throw CloudnError("Dropbox 没有返回下载地址") }
+        guard !link.isEmpty else { throw CloudnError(coreMessage("Dropbox 没有返回下载地址")) }
         return DownloadLink(fileName: file.name, url: link, size: json["metadata"]["size"].int64 > 0 ? json["metadata"]["size"].int64 : file.size,
                             headers: ["User-Agent": Self.ua])
     }
@@ -405,7 +405,7 @@ extension DropboxResolver: DriveManager {
     public var shareRoleOptions: [ShareRole] { [.view] }
     public var supportsSharePassword: Bool { true }
     public var shareOptionsNote: String {
-        "Dropbox 免费账号只能创建永久的公开链接；设置密码和有效期需要 Plus / Essentials 等付费账号。同一个文件已有链接时会返回已有的链接。"
+        coreText("Dropbox 免费账号只能创建永久的公开链接；设置密码和有效期需要 Plus / Essentials 等付费账号。同一个文件已有链接时会返回已有的链接。")
     }
     public var supportsShareManagement: Bool { true }
 
@@ -415,7 +415,7 @@ extension DropboxResolver: DriveManager {
 
     /// 每个文件一条链接（多个时一行一个）
     public func createShare(_ files: [ShareFile], options: ShareOptions) async throws -> DriveShareLink {
-        guard !files.isEmpty else { throw CloudnError("请选择要分享的文件") }
+        guard !files.isEmpty else { throw CloudnError(coreMessage("请选择要分享的文件")) }
         let settings = Self.shareSettings(options)
         let custom = options.expiry.days > 0 || !options.password.isEmpty
         var urls: [String] = []
@@ -429,7 +429,7 @@ extension DropboxResolver: DriveManager {
                     let links = try await rpc("sharing/list_shared_links", ["path": file.fid, "direct_only": true])
                     url = links["links"][0]["url"].string
                 }
-                guard !url.isEmpty else { throw CloudnError("Dropbox 没有返回分享链接") }
+                guard !url.isEmpty else { throw CloudnError(coreMessage("Dropbox 没有返回分享链接")) }
                 if custom {
                     let modified = try await rpc("sharing/modify_shared_link_settings", ["url": url, "settings": settings])
                     url = modified["url"].string.nilIfBlank ?? url
@@ -474,8 +474,8 @@ extension DropboxResolver: DriveManager {
         let visibility = permissions["resolved_visibility"][".tag"].string.nilIfBlank ?? permissions["effective_audience"][".tag"].string
         let audience: String
         switch visibility {
-        case "team_only", "team_and_password", "team": audience = "仅团队内的人"
-        case "shared_folder_only", "no_one", "members": audience = "仅有权访问的人"
+        case "team_only", "team_and_password", "team": audience = coreText("仅团队内的人")
+        case "shared_folder_only", "no_one", "members": audience = coreText("仅有权访问的人")
         default: audience = ShareAudience.anyone.label
         }
         let hasPassword = visibility == "password" || visibility == "team_and_password" || permissions["require_password"].bool
@@ -565,12 +565,12 @@ extension DropboxResolver: DriveUploader {
 extension DropboxResolver: DriveOfflineDownloader {
     public var offlineSchemes: [String] { ["http"] }
     public var offlineNote: String {
-        "Dropbox 只能离线下载 http(s) 直链（不支持磁力链接），单个文件最大 20GB；Dropbox 分享链接也可以直接粘贴。Dropbox 没有任务列表接口，这里只显示本次打开应用后添加的任务。"
+        coreText("Dropbox 只能离线下载 http(s) 直链（不支持磁力链接），单个文件最大 20GB；Dropbox 分享链接也可以直接粘贴。Dropbox 没有任务列表接口，这里只显示本次打开应用后添加的任务。")
     }
 
     public func addOfflineTask(_ url: String, to folderId: String) async throws -> String? {
         var source = url.trimmed
-        guard source.lowercased().hasPrefix("http") else { throw CloudnError("Dropbox 只支持 http(s) 链接") }
+        guard source.lowercased().hasPrefix("http") else { throw CloudnError(coreMessage("Dropbox 只支持 http(s) 链接")) }
         var name = Self.offlineName(source)
         if let link = Self.parseLink(source) {
             source = Self.directURL(link.url)
@@ -604,7 +604,7 @@ extension DropboxResolver: DriveOfflineDownloader {
         case "failed":
             let reason: String
             switch json["failed"][".tag"].string {
-            case "download_failed": reason = "下载失败（源站无法访问）"
+            case "download_failed": reason = coreText("下载失败（源站无法访问）")
             case "invalid_url": reason = "链接无效"
             case "not_found": reason = "文件不存在"
             case "path": reason = "保存位置有误或已有同名文件"

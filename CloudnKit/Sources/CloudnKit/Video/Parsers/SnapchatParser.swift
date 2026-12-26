@@ -34,10 +34,10 @@ struct SnapchatParser: VideoParser {
         }
         let headers: [(String, String)] = [("Accept-Language", "en-US,en;q=0.9"), ("User-Agent", VideoHTTP.uaChrome)]
         let r = try await OverseasHTTP.send(.get(pageURL, headers: headers), site: "Snapchat")
-        if r.status == 404 { throw VideoParseError(.notFound, "内容不存在或已删除（HTTP 404）") }
-        guard r.isSuccess else { throw VideoParseError(.unknown, "Snapchat 页面请求失败（HTTP \(r.status)）") }
+        if r.status == 404 { throw VideoParseError(.notFound, coreMessage("内容不存在或已删除（HTTP 404）")) }
+        guard r.isSuccess else { throw VideoParseError(.unknown, coreMessage("Snapchat 页面请求失败（HTTP %1$@）", "\(r.status)")) }
         let snap = Self.parsePage(r.text, id: id)
-        if snap.items.isEmpty { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        if snap.items.isEmpty { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
 
         let mediaHeaders = ["User-Agent": VideoHTTP.uaChrome, "Referer": "https://www.snapchat.com/"]
         let fallbackID = id.isEmpty ? "snap" : String(id.prefix(16))

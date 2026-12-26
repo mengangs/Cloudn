@@ -12,23 +12,23 @@ public enum SharePlatform: String, Codable, CaseIterable, Sendable, Identifiable
 
     public var displayName: String {
         switch self {
-        case .quark: return "夸克网盘"
-        case .uc: return "UC 网盘"
-        case .xunlei: return "迅雷网盘"
-        case .baidu: return "百度网盘"
-        case .c139: return "139 网盘"
-        case .pan123: return "123 云盘"
-        case .pan115: return "115 网盘"
-        case .guangya: return "光鸭云盘"
-        case .ilanzou: return "蓝奏云优享版"
-        case .lanzou: return "蓝奏云"
-        case .aliyun: return "阿里云盘"
-        case .gdrive: return "Google 云端硬盘"
+        case .quark: return coreText("夸克网盘")
+        case .uc: return coreText("UC 网盘")
+        case .xunlei: return coreText("迅雷网盘")
+        case .baidu: return coreText("百度网盘")
+        case .c139: return coreText("139 网盘")
+        case .pan123: return coreText("123 云盘")
+        case .pan115: return coreText("115 网盘")
+        case .guangya: return coreText("光鸭云盘")
+        case .ilanzou: return coreText("蓝奏云优享版")
+        case .lanzou: return coreText("蓝奏云")
+        case .aliyun: return coreText("阿里云盘")
+        case .gdrive: return coreText("Google 云端硬盘")
         case .onedrive: return "OneDrive"
         case .pikpak: return "PikPak"
-        case .cloud189: return "天翼云盘"
+        case .cloud189: return coreText("天翼云盘")
         case .dropbox: return "Dropbox"
-        case .ctfile: return "城通网盘"
+        case .ctfile: return coreText("城通网盘")
         case .webdav: return "WebDAV"
         }
     }
@@ -147,29 +147,29 @@ public enum AccountKind: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var displayName: String {
         switch self {
-        case .quark: return "夸克网盘"
-        case .uc: return "UC 网盘"
-        case .baidu: return "百度网盘"
-        case .xunlei: return "迅雷网盘"
-        case .pan123: return "123 云盘"
-        case .pan115: return "115 网盘"
-        case .c139: return "139 网盘"
-        case .guangya: return "光鸭云盘"
-        case .ilanzou: return "蓝奏云优享版"
-        case .lanzou: return "蓝奏云"
-        case .aliyun: return "阿里云盘"
+        case .quark: return coreText("夸克网盘")
+        case .uc: return coreText("UC 网盘")
+        case .baidu: return coreText("百度网盘")
+        case .xunlei: return coreText("迅雷网盘")
+        case .pan123: return coreText("123 云盘")
+        case .pan115: return coreText("115 网盘")
+        case .c139: return coreText("139 网盘")
+        case .guangya: return coreText("光鸭云盘")
+        case .ilanzou: return coreText("蓝奏云优享版")
+        case .lanzou: return coreText("蓝奏云")
+        case .aliyun: return coreText("阿里云盘")
         case .onedrive: return "OneDrive"
-        case .gdrive: return "Google 云端硬盘"
-        case .cloud189: return "天翼云盘"
+        case .gdrive: return coreText("Google 云端硬盘")
+        case .cloud189: return coreText("天翼云盘")
         case .pikpak: return "PikPak"
         case .dropbox: return "Dropbox"
         case .webdav: return "WebDAV"
-        case .douyin: return "抖音"
-        case .bilibili: return "哔哩哔哩"
-        case .xiaohongshu: return "小红书"
+        case .douyin: return coreText("抖音")
+        case .bilibili: return coreText("哔哩哔哩")
+        case .xiaohongshu: return coreText("小红书")
         case .pixiv: return "Pixiv"
-        case .zhihu: return "知乎"
-        case .yuanbao: return "腾讯元宝"
+        case .zhihu: return coreText("知乎")
+        case .yuanbao: return coreText("腾讯元宝")
         case .twitter: return "X"
         case .instagram: return "Instagram"
         case .tiktok: return "TikTok"
@@ -189,11 +189,23 @@ public enum AccountKind: String, Codable, CaseIterable, Sendable, Identifiable {
 public struct CloudnError: Error, LocalizedError, Sendable, Equatable {
     public let message: String
     public let code: Int
+    private let presentation: CoreMessage?
 
     public init(_ message: String, code: Int = 0) {
         self.message = message
         self.code = code
+        self.presentation = nil
     }
 
-    public var errorDescription: String? { message }
+    init(_ presentation: CoreMessage, code: Int = 0) {
+        self.message = presentation.original
+        self.code = code
+        self.presentation = presentation
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.message == rhs.message && lhs.code == rhs.code
+    }
+
+    public var errorDescription: String? { presentation?.localized ?? message }
 }

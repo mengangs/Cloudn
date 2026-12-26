@@ -93,14 +93,14 @@ struct DownloadsView: View {
         .contextMenu { menu(item) }
         .rowDialog(item.displayName, isPresented: presenting($deleting) { $0.id == item.id }) {
             if item.status == .completed {
-                Button("删除任务和文件", role: .destructive) { app.downloads.remove(item, deleteFile: true) }
-                Button("仅删除记录") { app.downloads.remove(item, deleteFile: false) }
+                Button(l10n("删除任务和文件"), role: .destructive) { app.downloads.remove(item, deleteFile: true) }
+                Button(l10n("仅删除记录")) { app.downloads.remove(item, deleteFile: false) }
             } else {
-                Button("删除任务", role: .destructive) { app.downloads.remove(item, deleteFile: true) }
+                Button(l10n("删除任务"), role: .destructive) { app.downloads.remove(item, deleteFile: true) }
             }
         }
         // 不用 destructive 角色：那会让列表立刻播放「删除这一行」的动画，确认框随行一起消失、行又弹回来和别的卡片重叠
-        .modifier(SwipeAction(edge: .trailing, action: selecting ? nil : SwipeAction.Item(title: "删除", glyph: .trash, tint: Color.swipeDestructive) {
+        .modifier(SwipeAction(edge: .trailing, action: selecting ? nil : SwipeAction.Item(title: l10n("删除"), glyph: .trash, tint: Color.swipeDestructive) {
             deleting = item
         }))
         .modifier(SwipeAction(edge: .leading, action: selecting ? nil : leadingAction(item)))
@@ -115,25 +115,25 @@ struct DownloadsView: View {
               !facts.isDirectory else { return nil }
         let url = facts.url
         if facts.canSaveToPhotos {
-            return DownloadRow.Save(toPhotos: true, label: facts.isLivePhoto ? "保存为实况照片" : "保存到相册") {
+            return DownloadRow.Save(toPhotos: true, label: facts.isLivePhoto ? l10n("保存为实况照片") : l10n("保存到相册")) {
                 Task {
                     do { app.show(try await MediaTools.saveToPhotosSmart(url)) } catch { app.show(error.localizedDescription, error: true) }
                 }
             }
         }
-        return DownloadRow.Save(toPhotos: false, label: "保存到「文件」") { exportURLs = [url] }
+        return DownloadRow.Save(toPhotos: false, label: l10n("保存到「文件」")) { exportURLs = [url] }
     }
 
     /// 右滑：下载中给「暂停」，暂停 / 失败给「继续」，已完成没有（不注册空的右滑，免得出现错位的按钮）
     private func leadingAction(_ item: DownloadItem) -> SwipeAction.Item? {
         if item.status.isActive {
-            return SwipeAction.Item(title: "暂停", glyph: .pause, tint: Color.swipeNeutral) { app.downloads.pause(item) }
+            return SwipeAction.Item(title: l10n("暂停"), glyph: .pause, tint: Color.swipeNeutral) { app.downloads.pause(item) }
         }
         if item.needsFreshLink {
-            return SwipeAction.Item(title: "重试", glyph: .refresh, tint: Color.swipePositive) { refresh(item) }
+            return SwipeAction.Item(title: l10n("重试"), glyph: .refresh, tint: Color.swipePositive) { refresh(item) }
         }
         if item.status == .paused || item.status == .failed {
-            return SwipeAction.Item(title: "继续", glyph: .play, tint: Color.swipePositive) { app.downloads.resume(item) }
+            return SwipeAction.Item(title: l10n("继续"), glyph: .play, tint: Color.swipePositive) { app.downloads.resume(item) }
         }
         return nil
     }
@@ -161,7 +161,7 @@ struct DownloadsView: View {
         .onTapGesture { tapGroup(group.id, ids: ids, allOn: allOn, open: open) }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selecting && allOn ? [.isButton, .isSelected] : [.isButton])
-        .accessibilityHint(selecting ? "" : (open ? "收起" : "展开"))
+        .accessibilityHint(selecting ? "" : (open ? l10n("收起") : l10n("展开")))
         .accessibilityAction { tapGroup(group.id, ids: ids, allOn: allOn, open: open) }
         .contextMenu { groupMenu(members) }
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
@@ -182,13 +182,13 @@ struct DownloadsView: View {
     @ViewBuilder
     private func groupMenu(_ members: [DownloadItem]) -> some View {
         Button { app.downloads.resume(members.filter { $0.status == .paused || $0.status == .failed }) } label: {
-            Label("全部继续", glyph: .play)
+            Label(l10n("全部继续"), glyph: .play)
         }
-        Button { app.downloads.pause(members.filter(\.status.isActive)) } label: { Label("全部暂停", glyph: .pause) }
+        Button { app.downloads.pause(members.filter(\.status.isActive)) } label: { Label(l10n("全部暂停"), glyph: .pause) }
         Menu {
-            Button("删除任务和文件", role: .destructive) { app.downloads.remove(members, deleteFile: true) }
-            Button("仅删除记录") { app.downloads.remove(members, deleteFile: false) }
-        } label: { Label("删除这一组", glyph: .trash) }
+            Button(l10n("删除任务和文件"), role: .destructive) { app.downloads.remove(members, deleteFile: true) }
+            Button(l10n("仅删除记录")) { app.downloads.remove(members, deleteFile: false) }
+        } label: { Label(l10n("删除这一组"), glyph: .trash) }
     }
 
     var body: some View {
@@ -230,41 +230,41 @@ struct DownloadsView: View {
             .environment(\.defaultMinListRowHeight, 0)
             .readableWidth()
             .background(Color.paper)
-            .navigationTitle("下载")
+            .navigationTitle(l10n("downloads.title"))
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if selecting {
                         // 按当前筛选下的任务判断（selection 里可能还留着别的筛选下选中的、或已被删掉的任务）
                         let visible = Set(items.map(\.id))
                         let allOn = !visible.isEmpty && visible.isSubset(of: selection)
-                        Button(allOn ? "全不选" : "全选") {
+                        Button(allOn ? l10n("全不选") : l10n("全选")) {
                             if allOn { selection.subtract(visible) } else { selection.formUnion(visible) }
                         }
                         .disabled(visible.isEmpty)
-                        Button("完成") { withAnimation(.snappy(duration: 0.25)) { selecting = false; selection = [] } }.fontWeight(.semibold)
+                        Button(l10n("完成")) { withAnimation(.snappy(duration: 0.25)) { selecting = false; selection = [] } }.fontWeight(.semibold)
                     } else {
                         Menu {
-                            Button { withAnimation(.snappy(duration: 0.25)) { selecting = true } } label: { Label("选择", glyph: .checkCircle) }
-                            Button { app.downloads.resumeAll() } label: { Label("全部继续", glyph: .play) }
+                            Button { withAnimation(.snappy(duration: 0.25)) { selecting = true } } label: { Label(l10n("选择"), glyph: .checkCircle) }
+                            Button { app.downloads.resumeAll() } label: { Label(l10n("全部继续"), glyph: .play) }
                                 .disabled(!app.downloads.items.contains { $0.status == .paused || $0.status == .failed })
-                            Button { app.downloads.pauseAll() } label: { Label("全部暂停", glyph: .pause) }
+                            Button { app.downloads.pauseAll() } label: { Label(l10n("全部暂停"), glyph: .pause) }
                                 .disabled(!app.downloads.items.contains { $0.status.isActive })
                             Button(role: .destructive) { confirmClear = true } label: {
-                                Label("清除已完成记录", glyph: .trash)
+                                Label(l10n("清除已完成记录"), glyph: .trash)
                             }
                             .disabled(!app.downloads.items.contains { $0.status == .completed })
                         } label: { Image(icon: .more).foregroundStyle(Color.ink) }
-                        .accessibilityLabel("更多")
+                        .accessibilityLabel(l10n("更多"))
                         .disabled(app.downloads.items.isEmpty)
-                        .rowDialog("清除已完成的记录？", isPresented: $confirmClear, message: "只清除列表里的记录，已下载的文件保留") {
-                            Button("清除记录", role: .destructive) { app.downloads.clearFinished() }
+                        .rowDialog(l10n("清除已完成的记录？"), isPresented: $confirmClear, message: l10n("只清除列表里的记录，已下载的文件保留")) {
+                            Button(l10n("清除记录"), role: .destructive) { app.downloads.clearFinished() }
                         }
                     }
                 }
             }
             .exportPicker(urls: $exportURLs) { done in
                 guard done else { return }
-                app.show("已保存到「文件」")
+                app.show(l10n("已保存到「文件」"))
                 withAnimation(.snappy(duration: 0.25)) { selecting = false; selection = [] }
             }
             .safeAreaInset(edge: .bottom) {
@@ -294,7 +294,7 @@ struct DownloadsView: View {
         let canResume = chosen.contains { $0.status == .paused || $0.status == .failed }
         return HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(chosen.isEmpty ? "未选择" : "已选 \(chosen.count) 项").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                Text(chosen.isEmpty ? l10n("未选择") : l10n("已选 %1$@ 项", "\(chosen.count)")).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
                     .contentTransition(.numericText())
                 let size = chosen.reduce(Int64(0)) { $0 + max(0, $1.totalBytes) }
                 if size > 0 { Text(ByteFormat.string(size)).font(.figuresSmall).foregroundStyle(Color.ink3) }
@@ -304,25 +304,25 @@ struct DownloadsView: View {
             if !files.isEmpty {
                 Button { exportURLs = files } label: { IconView(.folder, size: 16) }
                     .buttonStyle(CircleIconButtonStyle(size: 40))
-                    .accessibilityLabel("保存到「文件」")
+                    .accessibilityLabel(l10n("保存到「文件」"))
             }
             if canResume {
                 Button { app.downloads.resume(chosen.filter { $0.status == .paused || $0.status == .failed }) } label: {
                     IconView(.play, size: 16)
                 }
                 .buttonStyle(CircleIconButtonStyle(size: 40))
-                .accessibilityLabel("继续所选")
+                .accessibilityLabel(l10n("继续所选"))
             }
             if canPause {
                 Button { app.downloads.pause(chosen.filter(\.status.isActive)) } label: { IconView(.pause, size: 16) }
                     .buttonStyle(CircleIconButtonStyle(size: 40))
-                    .accessibilityLabel("暂停所选")
+                    .accessibilityLabel(l10n("暂停所选"))
             }
             Menu {
-                Button("删除任务和文件", role: .destructive) { removeSelected(deleteFiles: true) }
-                Button("仅删除记录") { removeSelected(deleteFiles: false) }
+                Button(l10n("删除任务和文件"), role: .destructive) { removeSelected(deleteFiles: true) }
+                Button(l10n("仅删除记录")) { removeSelected(deleteFiles: false) }
             } label: {
-                HStack(spacing: 6) { Image(icon: .trash); Text("删除") }
+                HStack(spacing: 6) { Image(icon: .trash); Text(l10n("删除")) }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.surface)
                     .padding(.horizontal, 16)
@@ -350,7 +350,7 @@ struct DownloadsView: View {
     private func removeSelected(deleteFiles: Bool) {
         let chosen = app.downloads.items.filter { selection.contains($0.id) }
         app.downloads.remove(chosen, deleteFile: deleteFiles)
-        app.show("已删除 \(chosen.count) 个任务")
+        app.show(l10n("已删除 %1$@ 个任务", "\(chosen.count)"))
         withAnimation(.snappy(duration: 0.25)) {
             selection = []
             selecting = false
@@ -369,12 +369,12 @@ struct DownloadsView: View {
         // 大字号下三个胶囊放不下一行：可以横向滑动，文字不截断
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                FilterChip(title: "全部 \(all.count)", selected: filter == .all) { filter = .all }
-                FilterChip(title: "进行中 \(active)", selected: filter == .active) { filter = .active }
-                FilterChip(title: "已完成 \(completed)", selected: filter == .done) { filter = .done }
+                FilterChip(title: l10n("全部 %1$@", "\(all.count)"), selected: filter == .all) { filter = .all }
+                FilterChip(title: l10n("进行中 %1$@", "\(active)"), selected: filter == .active) { filter = .active }
+                FilterChip(title: l10n("已完成 %1$@", "\(completed)"), selected: filter == .done) { filter = .done }
                 // 有失败的才出现：失败多了不用在「进行中」里翻
                 if failed > 0 || filter == .failed {
-                    FilterChip(title: "失败 \(failed)", selected: filter == .failed) { filter = .failed }
+                    FilterChip(title: l10n("失败 %1$@", "\(failed)"), selected: filter == .failed) { filter = .failed }
                 }
             }
         }
@@ -384,10 +384,10 @@ struct DownloadsView: View {
 
     private var emptyTitle: String {
         switch filter {
-        case .all: return "还没有下载"
-        case .active: return "没有进行中的任务"
-        case .done: return "还没有完成的任务"
-        case .failed: return "没有失败的任务"
+        case .all: return l10n("还没有下载")
+        case .active: return l10n("没有进行中的任务")
+        case .done: return l10n("还没有完成的任务")
+        case .failed: return l10n("没有失败的任务")
         }
     }
 
@@ -398,12 +398,12 @@ struct DownloadsView: View {
                 .font(.cardTitle)
                 .foregroundStyle(Color.ink)
             if filter == .all {
-                Text("在「解析」页粘贴链接即可开始").font(.footnote).foregroundStyle(Color.ink2)
-                Button("去解析") { app.selectedTab = .resolve }
+                Text(l10n("在「解析」页粘贴链接即可开始")).font(.footnote).foregroundStyle(Color.ink2)
+                Button(l10n("去解析")) { app.selectedTab = .resolve }
                     .buttonStyle(PillButtonStyle(kind: .secondary, height: 38))
                     .padding(.top, 4)
             } else {
-                Button("查看全部任务") { filter = .all }
+                Button(l10n("查看全部任务")) { filter = .all }
                     .buttonStyle(PillButtonStyle(kind: .secondary, height: 38))
                     .padding(.top, 4)
             }
@@ -418,7 +418,7 @@ struct DownloadsView: View {
         case .completed:
             // 文件被「文件」App 删掉或挪走时，给个说明而不是打开一个空预览
             guard let url = app.downloads.fileURL(item), FileManager.default.fileExists(atPath: url.path) else {
-                app.show("找不到文件，可能已被移动或删除", error: true)
+                app.show(l10n("找不到文件，可能已被移动或删除"), error: true)
                 return
             }
             if url.hasDirectoryPath || Self.isDirectory(url) { Self.revealInFiles(url) } else { previewURL = url }
@@ -435,41 +435,41 @@ struct DownloadsView: View {
         if item.status == .completed, let facts = fileFacts.facts(for: item, resolve: { app.downloads.fileURL(item) }) {
             let url = facts.url
             if facts.isDirectory {
-                Button { Self.revealInFiles(url) } label: { Label("在「文件」中查看", glyph: .folder) }
+                Button { Self.revealInFiles(url) } label: { Label(l10n("在「文件」中查看"), glyph: .folder) }
             } else {
-                Button { previewURL = url } label: { Label("打开", glyph: .eye) }
+                Button { previewURL = url } label: { Label(l10n("打开"), glyph: .eye) }
             }
-            ShareLink(item: url) { Label("分享 / 保存到「文件」", glyph: .share) }
+            ShareLink(item: url) { Label(l10n("分享 / 保存到「文件」"), glyph: .share) }
             if facts.canSaveToPhotos {
                 Button {
                     Task {
                         do { app.show(try await MediaTools.saveToPhotosSmart(url)) } catch { app.show(error.localizedDescription, error: true) }
                     }
-                } label: { Label(facts.isLivePhoto ? "保存为实况照片" : "保存到相册", glyph: .image) }
+                } label: { Label(facts.isLivePhoto ? l10n("保存为实况照片") : l10n("保存到相册"), glyph: .image) }
             }
         } else {
             if item.status.isActive {
-                Button { app.downloads.pause(item) } label: { Label("暂停", glyph: .pause) }
+                Button { app.downloads.pause(item) } label: { Label(l10n("暂停"), glyph: .pause) }
             } else {
-                Button { app.downloads.resume(item) } label: { Label("继续", glyph: .play) }
+                Button { app.downloads.resume(item) } label: { Label(l10n("继续"), glyph: .play) }
             }
             if item.request.canRefresh {
-                Button { refresh(item) } label: { Label("重新获取直链并继续", glyph: .refresh) }
+                Button { refresh(item) } label: { Label(l10n("重新获取直链并继续"), glyph: .refresh) }
             }
         }
-        Button { Clipboard.copy(item.request.url); app.show("已复制下载地址") } label: {
-            Label("复制下载地址", glyph: .link)
+        Button { Clipboard.copy(item.request.url); app.show(l10n("已复制下载地址")) } label: {
+            Label(l10n("复制下载地址"), glyph: .link)
         }
-        Button { debugging = item } label: { Label("调试信息", glyph: .doc) }
+        Button { debugging = item } label: { Label(l10n("调试信息"), glyph: .doc) }
         // 删除放在二级菜单里：选中具体方式就是确认，不再额外弹确认框
         Menu {
             if item.status == .completed {
-                Button("删除任务和文件", role: .destructive) { app.downloads.remove(item, deleteFile: true) }
-                Button("仅删除记录") { app.downloads.remove(item, deleteFile: false) }
+                Button(l10n("删除任务和文件"), role: .destructive) { app.downloads.remove(item, deleteFile: true) }
+                Button(l10n("仅删除记录")) { app.downloads.remove(item, deleteFile: false) }
             } else {
-                Button("删除任务", role: .destructive) { app.downloads.remove(item, deleteFile: true) }
+                Button(l10n("删除任务"), role: .destructive) { app.downloads.remove(item, deleteFile: true) }
             }
-        } label: { Label("删除", glyph: .trash) }
+        } label: { Label(l10n("删除"), glyph: .trash) }
     }
 
     /// 多文件种子下完是一个目录：QuickLook 打不开，交给「文件」App 打开那个位置
@@ -489,7 +489,7 @@ struct DownloadsView: View {
             defer { refreshing.remove(item.id) }
             do {
                 try await app.downloads.refreshLink(item)
-                app.show("已重新获取直链")
+                app.show(l10n("已重新获取直链"))
             } catch {
                 app.show(error.localizedDescription, error: true)
             }
@@ -608,11 +608,11 @@ private struct SummaryCard: View {
         VStack(alignment: .leading, spacing: 12) {
             if active.isEmpty {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(items.contains { $0.status == .failed } ? "有任务未完成" : "全部完成")
+                    Text(items.contains { $0.status == .failed } ? l10n("有任务未完成") : l10n("全部完成"))
                         .font(.cardTitle)
                         .foregroundStyle(Color.ink)
                     Spacer()
-                    Text("\(done.count) 个 · \(ByteFormat.string(done.reduce(Int64(0)) { $0 + max(0, $1.totalBytes) }))")
+                    Text(l10n("%1$@ 个 · %2$@", "\(done.count)", "\(ByteFormat.string(done.reduce(Int64(0)) { $0 + max(0, $1.totalBytes) }))"))
                         .font(.figures)
                         .foregroundStyle(Color.ink2)
                 }
@@ -626,8 +626,8 @@ private struct SummaryCard: View {
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
                         let eta = speed > 0 && total > received ? Humanize.eta(Double(total - received) / speed) : ""
-                        Text(eta.isEmpty ? "\(active.count) 个进行中" : eta).font(.subheadline.weight(.medium)).foregroundStyle(Color.ink)
-                        if !eta.isEmpty { Text("\(active.count) 个进行中").font(.caption).foregroundStyle(Color.ink3) }
+                        Text(eta.isEmpty ? l10n("%1$@ 个进行中", "\(active.count)") : eta).font(.subheadline.weight(.medium)).foregroundStyle(Color.ink)
+                        if !eta.isEmpty { Text(l10n("%1$@ 个进行中", "\(active.count)")).font(.caption).foregroundStyle(Color.ink3) }
                     }
                 }
                 Sparkline(values: sampler.samples)
@@ -685,13 +685,13 @@ enum Humanize {
     /// 剩余时间说成人话
     static func eta(_ seconds: Double) -> String {
         guard seconds.isFinite, seconds > 0 else { return "" }
-        if seconds < 10 { return "马上就好" }
-        if seconds < 60 { return "不到 1 分钟" }
-        if seconds < 3600 { return "还剩约 \(Int((seconds / 60).rounded())) 分钟" }
-        if seconds > 86400 * 2 { return "还要很久" }
+        if seconds < 10 { return l10n("马上就好") }
+        if seconds < 60 { return l10n("不到 1 分钟") }
+        if seconds < 3600 { return l10n("还剩约 %1$@ 分钟", "\(Int((seconds / 60).rounded()))") }
+        if seconds > 86400 * 2 { return l10n("还要很久") }
         let h = Int(seconds / 3600)
         let m = Int((seconds - Double(h) * 3600) / 60)
-        return m > 0 ? "还剩约 \(h) 小时 \(m) 分" : "还剩约 \(h) 小时"
+        return m > 0 ? l10n("还剩约 %1$@ 小时 %2$@ 分", "\(h)", "\(m)") : l10n("还剩约 %1$@ 小时", "\(h)")
     }
 }
 
@@ -713,8 +713,8 @@ private struct GroupHeader: View {
                     ProgressLine(value: total > 0 ? min(1, Double(received) / Double(total)) : Double(done) / Double(max(1, items.count)))
                 }
                 HStack(spacing: 8) {
-                    Text("\(done)/\(items.count) 已完成")
-                    if failed > 0 { Text("\(failed) 个失败").foregroundStyle(Color.clayInk) }
+                    Text(l10n("%1$@/%2$@ 已完成", "\(done)", "\(items.count)"))
+                    if failed > 0 { Text(l10n("%1$@ 个失败", "\(failed)")).foregroundStyle(Color.clayInk) }
                     if total > 0 { Text(ByteFormat.string(total)) }
                 }
                 .font(.figuresSmall)
@@ -781,11 +781,11 @@ struct DownloadRow: View {
                 .foregroundStyle(Color.ink3)
                 if item.status == .failed, let message = item.errorMessage {
                     // 直链失效的：说清点重试会自动换链（平台原文让人「重新解析」，其实不必）
-                    Text(item.needsFreshLink ? "\(message.prefix(8)) · 直链已失效，点重试会重新获取" : message)
+                    Text(item.needsFreshLink ? l10n("%1$@ · 直链已失效，点重试会重新获取", "\(message.prefix(8))") : message)
                         .font(.caption2).foregroundStyle(Color.clayInk).lineLimit(3)
                 }
                 if let exported = item.exportedTo {
-                    Label("已移到：\(exported)", glyph: .folder).font(.caption2).foregroundStyle(Color.ink3).lineLimit(2)
+                    Label(l10n("已移到：%1$@", "\(exported)"), glyph: .folder).font(.caption2).foregroundStyle(Color.ink3).lineLimit(2)
                 }
             }
             if showsControl {
@@ -794,7 +794,7 @@ struct DownloadRow: View {
                     Button(action: save.action) {
                         HStack(spacing: 4) {
                             IconView(save.toPhotos ? .image : .folder, size: 14)
-                            Text("保存")
+                            Text(l10n("保存"))
                         }
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Color.ink)
@@ -824,24 +824,24 @@ struct DownloadRow: View {
 
     private var statusText: String {
         if case .torrent = item.request.kind, item.status == .running {
-            if item.totalBytes <= 0 { return "获取种子信息 · " + (item.note ?? "已连接 \(item.peers) 个节点") }
+            if item.totalBytes <= 0 { return l10n("获取种子信息 · ") + (item.note ?? l10n("已连接 %1$@ 个节点", "\(item.peers)")) }
             let eta = item.totalBytes > item.receivedBytes && item.speed > 0
                 ? " · " + Humanize.eta(Double(item.totalBytes - item.receivedBytes) / item.speed) : ""
-            return ByteFormat.speed(item.speed) + " · \(item.peers) 个节点" + eta
+            return ByteFormat.speed(item.speed) + l10n(" · %1$@ 个节点", "\(item.peers)") + eta
         }
         switch item.status {
-        case .queued: return "排队中"
+        case .queued: return l10n("排队中")
         case .running:
             let eta = item.totalBytes > item.receivedBytes && item.speed > 0
                 ? " · " + Humanize.eta(Double(item.totalBytes - item.receivedBytes) / item.speed) : ""
-            if item.backgrounded { return "后台下载中 " + ByteFormat.speed(item.speed) }
-            if item.segmentsTotal > 0 { return "分片 \(item.segmentsDone)/\(item.segmentsTotal)" }
-            if case .dash = item.request.kind { return (item.phase == 0 ? "视频轨 " : "音轨 ") + ByteFormat.speed(item.speed) }
+            if item.backgrounded { return l10n("后台下载中 ") + ByteFormat.speed(item.speed) }
+            if item.segmentsTotal > 0 { return l10n("分片 %1$@/%2$@", "\(item.segmentsDone)", "\(item.segmentsTotal)") }
+            if case .dash = item.request.kind { return (item.phase == 0 ? l10n("视频轨 ") : l10n("音轨 ")) + ByteFormat.speed(item.speed) }
             return ByteFormat.speed(item.speed) + eta
-        case .paused: return "已暂停"
-        case .merging: return "合并中"
-        case .failed: return "失败"
-        case .completed: return item.finishedAt.map { $0.formatted(.relative(presentation: .named)) } ?? "已完成"
+        case .paused: return l10n("已暂停")
+        case .merging: return l10n("合并中")
+        case .failed: return l10n("失败")
+        case .completed: return item.finishedAt.map { $0.formatted(.relative(presentation: .named).locale(appLocale)) } ?? l10n("已完成")
         }
     }
 

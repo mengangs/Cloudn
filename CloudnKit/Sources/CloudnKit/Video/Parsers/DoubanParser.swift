@@ -26,7 +26,7 @@ struct DoubanParser: VideoParser {
         if !cookie.isEmpty { headers.append(("Cookie", cookie)) }
         let r = try await VideoHTTP.send(.get("https://m.douban.com/rexxar/api/v2/group/topic/\(id)", headers: headers))
         guard r.status == 200 else { throw Self.apiError(status: r.status, body: r.json) }
-        guard let data = r.json, data.isObject else { throw VideoParseError(.unknown, "豆瓣话题返回的不是合法 JSON") }
+        guard let data = r.json, data.isObject else { throw VideoParseError(.unknown, coreMessage("豆瓣话题返回的不是合法 JSON")) }
         return try build(data, id: id)
     }
 
@@ -43,7 +43,7 @@ struct DoubanParser: VideoParser {
             medias.append(VideoMedia(url: photo.url, kind: photo.animated ? .video : .image, fileName: name,
                                      headers: mediaHeaders, quality: photo.animated ? "动图" : "大图"))
         }
-        guard !medias.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        guard !medias.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         let author = data["author"]
         let cover = data["video_info"]["cover_url"].string.nilIfBlank ?? (medias.first(where: { $0.kind == .image })?.url ?? "")
         return VideoParseResult(platform: platform, title: title, author: author["name"].string, avatar: author["avatar"].string,
@@ -59,7 +59,7 @@ struct DoubanParser: VideoParser {
             current = next
         }
         if let id = Self.topicID(in: current) { return id }
-        throw VideoParseError(.unsupported, "暂不支持该豆瓣链接，目前仅支持小组话题")
+        throw VideoParseError(.unsupported, coreMessage("暂不支持该豆瓣链接，目前仅支持小组话题"))
     }
 
     // MARK: 纯逻辑

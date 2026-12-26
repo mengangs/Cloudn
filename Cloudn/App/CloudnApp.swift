@@ -1,9 +1,11 @@
 // Cloudn · SPDX-License-Identifier: AGPL-3.0-or-later
+import CloudnKit
 import SwiftUI
 
 @main
 struct CloudnApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    private let language = LanguageManager.shared
     @State private var model = AppModel.shared
     @Environment(\.scenePhase) private var scenePhase
 
@@ -28,6 +30,11 @@ struct CloudnApp: App {
                 #endif
             }
             .environment(model)
+            .environment(\.locale, language.locale)
+            .onChange(of: language.language) {
+                QuickActions.refresh(model)
+                model.downloads.refreshActivityLanguage()
+            }
             .onOpenURL { model.handle(url: $0) }
             .preferredColorScheme(model.settings.appearance.colorScheme)
             .tint(model.settings.accentColor)
@@ -92,9 +99,9 @@ struct AppTabView<Resolve: View, Me: View>: View {
         }
     }
 
-    private var resolveLabel: some View { Label { Text("解析") } icon: { Image(icon: .link) } }
-    private var downloadsLabel: some View { Label { Text("下载") } icon: { Image(icon: .download) } }
-    private var meLabel: some View { Label { Text("我的") } icon: { Image(icon: .user) } }
+    private var resolveLabel: some View { Label { Text(l10n("解析")) } icon: { Image(icon: .link) } }
+    private var downloadsLabel: some View { Label { Text(l10n("downloads.title")) } icon: { Image(icon: .download) } }
+    private var meLabel: some View { Label { Text(l10n("我的")) } icon: { Image(icon: .user) } }
 }
 
 /// 首次启动的使用须知
@@ -111,15 +118,15 @@ struct NoticeSheet: View {
                     .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                     .overlay { RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.hairline, lineWidth: 1) }
                     .padding(.top, 48)
-                Text("使用前请了解")
+                Text(l10n("使用前请了解"))
                     .font(.pageTitle)
                     .foregroundStyle(Color.ink)
                 VStack(alignment: .leading, spacing: 0) {
-                    NoticeRow(icon: .link, title: "能做什么", text: "粘贴网盘分享、短视频或 GitHub 链接，浏览内容并直接下载。")
+                    NoticeRow(icon: .link, title: l10n("能做什么"), text: l10n("粘贴网盘分享、短视频或 GitHub 链接，浏览内容并直接下载。"))
                     RowDivider(leading: 50)
-                    NoticeRow(icon: .lock, title: "凭据在哪", text: "登录凭据只保存在本机钥匙串，只发给对应平台，不经过任何第三方服务器。")
+                    NoticeRow(icon: .lock, title: l10n("凭据在哪"), text: l10n("登录凭据只保存在本机钥匙串，只发给对应平台，不经过任何第三方服务器。"))
                     RowDivider(leading: 50)
-                    NoticeRow(icon: .warning, title: "使用边界", text: "仅供个人学习与技术交流。请只解析你有权访问的内容，遵守各平台服务条款与当地法律。")
+                    NoticeRow(icon: .warning, title: l10n("使用边界"), text: l10n("仅供个人学习与技术交流。请只解析你有权访问的内容，遵守各平台服务条款与当地法律。"))
                 }
                 .card()
             }
@@ -130,7 +137,7 @@ struct NoticeSheet: View {
         }
         .safeAreaInset(edge: .bottom) {
             Button(action: onAccept) {
-                Text("我已了解").frame(maxWidth: .infinity)
+                Text(l10n("我已了解")).frame(maxWidth: .infinity)
             }
             .buttonStyle(PillButtonStyle(kind: .primary))
             .padding(.horizontal, 24)

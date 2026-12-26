@@ -13,37 +13,37 @@ public enum VideoPlatform: String, Codable, CaseIterable, Sendable, Identifiable
 
     public var displayName: String {
         switch self {
-        case .douyin: return "抖音"
-        case .xiaohongshu: return "小红书"
+        case .douyin: return coreText("抖音")
+        case .xiaohongshu: return coreText("小红书")
         case .pixiv: return "Pixiv"
-        case .kuaishou: return "快手"
-        case .weibo: return "微博"
+        case .kuaishou: return coreText("快手")
+        case .weibo: return coreText("微博")
         case .acfun: return "AcFun"
-        case .bilibili: return "哔哩哔哩"
-        case .toutiao: return "今日头条"
-        case .tieba: return "百度贴吧"
-        case .weixin: return "微信公众号"
-        case .douban: return "豆瓣"
-        case .coolapk: return "酷安"
-        case .pipix: return "皮皮虾"
-        case .zuiyou: return "最右"
-        case .zhihu: return "知乎"
+        case .bilibili: return coreText("哔哩哔哩")
+        case .toutiao: return coreText("今日头条")
+        case .tieba: return coreText("百度贴吧")
+        case .weixin: return coreText("微信公众号")
+        case .douban: return coreText("豆瓣")
+        case .coolapk: return coreText("酷安")
+        case .pipix: return coreText("皮皮虾")
+        case .zuiyou: return coreText("最右")
+        case .zhihu: return coreText("知乎")
         case .twitter: return "X（Twitter）"
         case .tiktok: return "TikTok"
         case .instagram: return "Instagram"
         case .threads: return "Threads"
-        case .ixigua: return "西瓜视频"
-        case .haokan: return "好看视频"
-        case .weishi: return "微视"
-        case .kge: return "全民K歌"
-        case .huoshan: return "抖音火山版"
-        case .lishipin: return "梨视频"
-        case .lvzhou: return "绿洲"
-        case .meipai: return "美拍"
-        case .pipigaoxiao: return "皮皮搞笑"
-        case .xinpianchang: return "新片场"
-        case .huya: return "虎牙"
-        case .cctv: return "央视网"
+        case .ixigua: return coreText("西瓜视频")
+        case .haokan: return coreText("好看视频")
+        case .weishi: return coreText("微视")
+        case .kge: return coreText("全民K歌")
+        case .huoshan: return coreText("抖音火山版")
+        case .lishipin: return coreText("梨视频")
+        case .lvzhou: return coreText("绿洲")
+        case .meipai: return coreText("美拍")
+        case .pipigaoxiao: return coreText("皮皮搞笑")
+        case .xinpianchang: return coreText("新片场")
+        case .huya: return coreText("虎牙")
+        case .cctv: return coreText("央视网")
         case .reddit: return "Reddit"
         case .pinterest: return "Pinterest"
         case .tumblr: return "Tumblr"
@@ -58,8 +58,8 @@ public enum VideoPlatform: String, Codable, CaseIterable, Sendable, Identifiable
         case .bangumi: return "Bangumi"
         case .youtube: return "YouTube"
         case .facebook: return "Facebook"
-        case .xiaoheihe: return "小黑盒"
-        case .wxchannels: return "微信视频号"
+        case .xiaoheihe: return coreText("小黑盒")
+        case .wxchannels: return coreText("微信视频号")
         }
     }
 
@@ -266,6 +266,7 @@ public enum VideoParseErrorKind: Sendable { case blocked, notFound, network, uns
 public struct VideoParseError: Error, LocalizedError, Sendable {
     public let kind: VideoParseErrorKind
     public let detail: String
+    private let presentation: CoreMessage?
     /// 建议改用网页嗅探打开的地址（如短链展开后的终址）；nil 表示用原链接
     public let sniffURL: String?
 
@@ -273,15 +274,30 @@ public struct VideoParseError: Error, LocalizedError, Sendable {
         self.kind = kind
         self.detail = detail
         self.sniffURL = sniffURL
+        self.presentation = nil
+    }
+
+    init(_ kind: VideoParseErrorKind, _ presentation: CoreMessage, sniffURL: String? = nil) {
+        self.kind = kind
+        self.detail = presentation.original
+        self.sniffURL = sniffURL
+        self.presentation = presentation
+    }
+
+    public var localizedDetail: String { presentation?.localized ?? detail }
+
+    func suggestingSniff(at url: String) -> Self {
+        if let presentation { return Self(kind, presentation, sniffURL: url) }
+        return Self(kind, detail, sniffURL: url)
     }
 
     /// 面向用户的一句话（细节留在 detail）
     public var errorDescription: String? {
         switch kind {
-        case .blocked: return "平台风控拦截了本次请求，请稍后重试"
-        case .notFound: return "内容不存在、已删除或不可见"
-        case .network: return "网络请求失败，请检查网络后重试"
-        case .unsupported, .unknown: return detail.isEmpty ? "解析失败，请稍后重试" : detail
+        case .blocked: return coreText("平台风控拦截了本次请求，请稍后重试")
+        case .notFound: return coreText("内容不存在、已删除或不可见")
+        case .network: return coreText("网络请求失败，请检查网络后重试")
+        case .unsupported, .unknown: return detail.isEmpty ? coreText("解析失败，请稍后重试") : localizedDetail
         }
     }
 }

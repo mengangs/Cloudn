@@ -20,17 +20,17 @@ struct CctvParser: VideoParser {
     private var headers: [String: String] { ["User-Agent": VideoHTTP.uaChrome, "Referer": "https://tv.cctv.com/"] }
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
-        let html = try await VideoHTTP.getText(link.url, headers: headers, what: "央视网页面")
+        let html = try await VideoHTTP.getText(link.url, headers: headers, what: coreText("央视网页面"))
         var guid = Self.guid(fromHTML: html) ?? ""
         if guid.isEmpty, Rx(#"^[\da-fA-F]{32}$"#).matches(link.id) { guid = link.id }
-        guard !guid.isEmpty else { throw VideoParseError(.unsupported, "这个央视网页面里没有找到视频") }
+        guard !guid.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这个央视网页面里没有找到视频")) }
 
         let api = "https://vdn.apps.cntv.cn/api/getHttpVideoInfo.do?pid=\(guid)"
-        let data = try await VideoHTTP.getJSON(api, headers: headers, what: "央视网视频")
+        let data = try await VideoHTTP.getJSON(api, headers: headers, what: coreText("央视网视频"))
         let status = data["status"].string
         guard status == "001" else {
             let msg = data["title"].string.nilIfBlank ?? status
-            throw VideoParseError(.notFound, "央视网视频不可用（\(msg)）")
+            throw VideoParseError(.notFound, coreMessage("央视网视频不可用（%1$@）", "\(msg)"))
         }
         let title = data["title"].string
         let base = FileNames.base(title, fallback: "cctv_\(guid)")
@@ -45,7 +45,7 @@ struct CctvParser: VideoParser {
                 medias.append(VideoMedia(url: url, kind: .video, fileName: name, headers: headers))
             }
         }
-        guard !medias.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        guard !medias.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         let author = data["play_channel"].string.nilIfBlank ?? data["editer_name"].string
         return VideoParseResult(platform: platform, title: title, author: author, cover: data["image"].string,
                                 url: link.url, medias: medias)

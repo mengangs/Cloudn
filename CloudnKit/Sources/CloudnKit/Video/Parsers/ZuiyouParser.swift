@@ -11,13 +11,13 @@ struct ZuiyouParser: VideoParser {
     private var headers: [String: String] { ["User-Agent": VideoHTTP.uaChrome] }
 
     func parse(_ link: DetectedVideoLink, cookie: String) async throws -> VideoParseResult {
-        guard let pid = Int(link.id) else { throw VideoParseError(.unsupported, "无法从链接里取到最右帖子 pid") }
+        guard let pid = Int(link.id) else { throw VideoParseError(.unsupported, coreMessage("无法从链接里取到最右帖子 pid")) }
         let r = try await VideoHTTP.send(.postJSON("https://share.xiaochuankeji.cn/planck/share/post/detail_h5", ["pid": pid],
                                                    headers: headers.sortedPairs))
-        try VideoHTTP.requireSuccess(r, "最右帖子")
+        try VideoHTTP.requireSuccess(r, coreText("最右帖子"))
         guard let root = JSLiteral.parse(r.text), let post = root["data"]?["post"], case .object = post else {
             let msg = r.json?["msg"].string ?? ""
-            throw VideoParseError(.notFound, msg.isEmpty ? "最右帖子不存在或已删除" : "最右：\(msg)")
+            throw VideoParseError(.notFound, msg.isEmpty ? coreText("最右帖子不存在或已删除") : coreText("最右：%1$@", "\(msg)"))
         }
         let content = post["content"]?.stringValue ?? ""
         let base = FileNames.base(String(content.prefix(40)), fallback: "zuiyou_\(link.id)")
@@ -36,7 +36,7 @@ struct ZuiyouParser: VideoParser {
                                          headers: headers))
             }
         }
-        guard !medias.isEmpty else { throw VideoParseError(.unsupported, "这条内容没有可下载的图片或视频") }
+        guard !medias.isEmpty else { throw VideoParseError(.unsupported, coreMessage("这条内容没有可下载的图片或视频")) }
         let member = post["member"]?.json ?? JSON(nil)
         return VideoParseResult(platform: platform, title: String(content.prefix(40)), author: member["name"].string,
                                 cover: cover, text: content, timestamp: post["ct"]?.json.int64 ?? 0,

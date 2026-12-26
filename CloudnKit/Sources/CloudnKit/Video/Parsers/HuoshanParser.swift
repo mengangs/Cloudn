@@ -24,12 +24,12 @@ struct HuoshanParser: VideoParser {
                 return try await parseDouyin(awemeID, url: landing)
             }
         }
-        guard !itemID.isEmpty else { throw VideoParseError(.unsupported, "抖音火山版分享链接展开失败，请复制完整链接后重试") }
+        guard !itemID.isEmpty else { throw VideoParseError(.unsupported, coreMessage("抖音火山版分享链接展开失败，请复制完整链接后重试")) }
 
         let payload = try await VideoHTTP.getJSON("https://share.huoshan.com/api/item/info?item_id=\(itemID)", headers: headers,
-                                                  what: "抖音火山版作品")
+                                                  what: coreText("抖音火山版作品"))
         guard let info = Self.itemInfo(payload) else {
-            throw VideoParseError(.notFound, "抖音火山版作品不存在或已删除")
+            throw VideoParseError(.notFound, coreMessage("抖音火山版作品不存在或已删除"))
         }
         let media = VideoMedia(url: info.url, kind: .video, fileName: "huoshan_\(itemID).mp4", headers: headers)
         return VideoParseResult(platform: platform, title: "火山视频 \(itemID)", cover: info.cover,

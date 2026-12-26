@@ -34,7 +34,7 @@ extension Cloud189Resolver: DriveManager {
     }
 
     public func driveDownloadLink(_ file: ShareFile) async throws -> DownloadLink {
-        guard !file.isDirectory else { throw CloudnError("文件夹不能直接下载") }
+        guard !file.isDirectory else { throw CloudnError(coreMessage("文件夹不能直接下载")) }
         let json = try await web("/api/open/file/getFileDownloadUrl.action", params: [("fileId", file.fid)])
         return try await downloadLink(json, name: file.name, size: file.size)
     }
@@ -68,10 +68,10 @@ extension Cloud189Resolver: DriveManager {
     /// createShareLink（shareType=3：私密分享，自带访问码）；一次只能分享一个文件 / 文件夹
     public func createShare(_ files: [ShareFile], expiry: ShareExpiry) async throws -> DriveShareLink {
         try expiry.require(in: shareExpiryOptions)
-        guard files.count == 1, let file = files.first else { throw CloudnError("天翼云盘一次只能分享一个文件或文件夹") }
+        guard files.count == 1, let file = files.first else { throw CloudnError(coreMessage("天翼云盘一次只能分享一个文件或文件夹")) }
         let json = try await web("/api/open/share/createShareLink.action",
                                  params: [("fileId", file.fid), ("expireTime", expiry.isForever ? "2099" : String(expiry.days)), ("shareType", "3")])
-        guard let link = Self.parseShareLink(json) else { throw CloudnError("天翼云盘没有返回分享链接") }
+        guard let link = Self.parseShareLink(json) else { throw CloudnError(coreMessage("天翼云盘没有返回分享链接")) }
         return link
     }
 
@@ -111,23 +111,23 @@ extension Cloud189Resolver: DriveManager {
         if let target { params.append(("targetFolderId", target)) }
         params += extra
         let created = try await web("/api/open/batch/createBatchTask.action", method: "POST", params: params)
-        guard let taskId = created["taskId"].string.nilIfBlank else { throw CloudnError("天翼云盘没有返回任务编号") }
+        guard let taskId = created["taskId"].string.nilIfBlank else { throw CloudnError(coreMessage("天翼云盘没有返回任务编号")) }
         for attempt in 0..<240 {
             let state = try await web("/api/open/batch/checkBatchTask.action", method: "POST", params: [("type", type), ("taskId", taskId)])
             if try Self.batchFinished(state) { return }
             try await Task.sleep(nanoseconds: attempt < 10 ? 300_000_000 : 1_000_000_000)
         }
-        throw CloudnError("天翼云盘任务处理超时，请稍后刷新查看")
+        throw CloudnError(coreMessage("天翼云盘任务处理超时，请稍后刷新查看"))
     }
 
     /// 任务状态：4 完成 → true；1 / 3 处理中 → false；2 冲突、-1 失败 → 抛错
     static func batchFinished(_ json: JSON) throws -> Bool {
         switch json["taskStatus"].int {
         case 4:
-            if json["failedCount"].int > 0 && json["successedCount"].int == 0 { throw CloudnError("天翼云盘任务执行失败") }
+            if json["failedCount"].int > 0 && json["successedCount"].int == 0 { throw CloudnError(coreMessage("天翼云盘任务执行失败")) }
             return true
-        case 2: throw CloudnError("目标文件夹已有同名文件")
-        case -1: throw CloudnError("天翼云盘任务执行失败")
+        case 2: throw CloudnError(coreMessage("目标文件夹已有同名文件"))
+        case -1: throw CloudnError(coreMessage("天翼云盘任务执行失败"))
         default: return false
         }
     }
@@ -144,7 +144,7 @@ extension Cloud189Resolver: ShareSaver {
 
     /// createBatchTask SHARE_SAVE（带 shareId）
     public func save(_ session: ShareSession, files: [ShareFile], to folderId: String) async throws {
-        guard let meta = ShareMeta.decode(session.stoken) else { throw CloudnError("天翼云盘分享会话已失效，请重新解析") }
+        guard let meta = ShareMeta.decode(session.stoken) else { throw CloudnError(coreMessage("天翼云盘分享会话已失效，请重新解析")) }
         for start in stride(from: 0, to: files.count, by: 100) {
             let chunk = Array(files[start..<min(start + 100, files.count)])
             try await batch("SHARE_SAVE", files: chunk, target: folderId.isEmpty ? rootFolderId : folderId, extra: [("shareId", meta.shareId)])
@@ -215,7 +215,7 @@ extension Cloud189Resolver: DriveUploader {
                                               ("fileSize", String(size)), ("sliceSize", String(part))]
         initParams += multi ? [("lazyCheck", "1")] : [("fileMd5", fileMd5), ("sliceMd5", sliceMd5)]
         let created = try await uploadAPI("/person/initMultiUpload", initParams)
-        guard let uploadId = created["data"]["uploadFileId"].string.nilIfBlank else { throw CloudnError("天翼云盘没有返回上传编号") }
+        guard let uploadId = created["data"]["uploadFileId"].string.nilIfBlank else { throw CloudnError(coreMessage("天翼云盘没有返回上传编号")) }
         var exists = created["data"]["fileDataExists"].int == 1
         if multi && !exists {
             let check = try await uploadAPI("/person/checkTransSecond", [("fileMd5", fileMd5), ("sliceMd5", sliceMd5), ("uploadFileId", uploadId)])
@@ -230,7 +230,7 @@ extension Cloud189Resolver: DriveUploader {
                 let partInfo = "\(number)-\(Data(md5).base64EncodedString())"
                 let urls = try await uploadAPI("/person/getMultiUploadUrls", [("partInfo", partInfo), ("uploadFileId", uploadId)])
                 let item = urls["uploadUrls"]["partNumber_\(number)"]
-                guard let requestURL = item["requestURL"].string.nilIfBlank else { throw CloudnError("天翼云盘没有返回上传地址") }
+                guard let requestURL = item["requestURL"].string.nilIfBlank else { throw CloudnError(coreMessage("天翼云盘没有返回上传地址")) }
                 let offset = Int64(i) * part
                 let length = min(part, size - offset)
                 let base = done
@@ -238,7 +238,7 @@ extension Cloud189Resolver: DriveUploader {
                 let r = try await client.upload(req, body: .file(file, offset: offset, length: length)) { sent in
                     progress(.uploading, size > 0 ? Double(base + sent) / Double(size) : 1)
                 }
-                guard r.isSuccess else { throw CloudnError("天翼云盘分片上传失败（HTTP \(r.status)）") }
+                guard r.isSuccess else { throw CloudnError(coreMessage("天翼云盘分片上传失败（HTTP %1$@）", "\(r.status)")) }
                 done += length
             }
         }
@@ -286,7 +286,7 @@ extension Cloud189Resolver: DriveUploader {
         let r = try await client.send(Self.webRequest("/api/security/generateRsaKey.action", params: [], sessionKey: auth.sessionKey, cookie: auth.cred.cookie))
         guard let json = r.json, let pub = json["pubKey"].string.nilIfBlank, let pkId = json["pkId"].string.nilIfBlank else {
             if Self.isSessionError(r.text) { throw Self.expired }
-            throw CloudnError("天翼云盘上传准备失败（HTTP \(r.status)）")
+            throw CloudnError(coreMessage("天翼云盘上传准备失败（HTTP %1$@）", "\(r.status)"))
         }
         let key = Cloud189UploadKey(pubKey: pub, pkId: pkId)
         // expire 为毫秒时间戳；拿不到就缓存 5 分钟
@@ -310,14 +310,14 @@ extension Cloud189Resolver: DriveUploader {
             guard let req = Self.uploadRequest(route, params: params, sessionKey: auth.sessionKey, key: key, uuid: Self.randomUUIDKey(),
                                                requestId: UUID().uuidString.lowercased(),
                                                timestamp: String(Int64(Date().timeIntervalSince1970 * 1000))) else {
-                throw CloudnError("天翼云盘上传签名失败")
+                throw CloudnError(coreMessage("天翼云盘上传签名失败"))
             }
             let r = try await client.send(req)
             if attempt == 0, Self.isSessionError(r.text) {
                 auth = try await renewSession(auth)
                 continue
             }
-            guard let json = r.json, json.isObject else { throw CloudnError("天翼云盘上传失败（HTTP \(r.status)）") }
+            guard let json = r.json, json.isObject else { throw CloudnError(coreMessage("天翼云盘上传失败（HTTP %1$@）", "\(r.status)")) }
             if let err = Self.uploadError(json, status: r.status) { throw err }
             return json
         }
@@ -328,12 +328,12 @@ extension Cloud189Resolver: DriveUploader {
         let code = json["code"].string
         if code.isEmpty || code == "SUCCESS" { return apiError(json, status: status) }
         switch code {
-        case "UserDayFlowOverLimited": return CloudnError("天翼云盘今日上传流量已用完")
-        case "InsufficientStorageSpace": return CloudnError("天翼云盘空间不足")
-        case "InfoSecurityErrorCode": return CloudnError("文件未通过天翼云盘安全检查")
+        case "UserDayFlowOverLimited": return CloudnError(coreMessage("天翼云盘今日上传流量已用完"))
+        case "InsufficientStorageSpace": return CloudnError(coreMessage("天翼云盘空间不足"))
+        case "InfoSecurityErrorCode": return CloudnError(coreMessage("文件未通过天翼云盘安全检查"))
         default:
             let msg = json.string("msg", "message", "errorMsg")
-            return CloudnError(msg.isEmpty ? "天翼云盘上传失败（\(code)）" : "天翼云盘上传失败：\(msg)")
+            return CloudnError(msg.isEmpty ? coreText("天翼云盘上传失败（%1$@）", "\(code)") : coreText("天翼云盘上传失败：%1$@", "\(msg)"))
         }
     }
 }
